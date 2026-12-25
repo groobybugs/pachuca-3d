@@ -278,6 +278,20 @@ export function cityLayerDefinitions(): LayerSpecification[] {
       },
     },
     {
+      id: 'roads-local-kerb',
+      type: 'line',
+      source: CITY_SOURCE,
+      'source-layer': 'roads',
+      minzoom: 14.5,
+      filter: localLineFilter(),
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': STREET_COLORS.kerb,
+        'line-width': meterWidthExpr(localKerbMExpr),
+        'line-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.5, 0.5, 16.5, 0.72] as unknown as ExpressionSpecification,
+      },
+    },
+    {
       // Banquetas como carcasa clara (#d9d2c6) en anchura real métrica.
       id: 'roads-casing',
       type: 'line',
@@ -292,20 +306,6 @@ export function cityLayerDefinitions(): LayerSpecification[] {
         ] as unknown as ExpressionSpecification,
         'line-width': meterWidthExpr(majorSecondaryCasingMExpr),
         'line-opacity': ['interpolate', ['linear'], ['zoom'], 13.5, 0.35, 14.8, 0.78, STREETS_DETAIL_ZOOM, 1] as unknown as ExpressionSpecification,
-      },
-    },
-    {
-      id: 'roads-local-kerb',
-      type: 'line',
-      source: CITY_SOURCE,
-      'source-layer': 'roads',
-      minzoom: 14.5,
-      filter: localLineFilter(),
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: {
-        'line-color': STREET_COLORS.kerb,
-        'line-width': meterWidthExpr(localKerbMExpr),
-        'line-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.5, 0.5, 16.5, 0.72] as unknown as ExpressionSpecification,
       },
     },
     {
@@ -368,19 +368,19 @@ export function cityLayerDefinitions(): LayerSpecification[] {
       },
     },
     {
-      id: 'roads-major',
+      id: 'roads-local',
       type: 'line',
       source: CITY_SOURCE,
       'source-layer': 'roads',
-      filter: ['all', filterGroup(['major']), notBusCorridorExpr] as unknown as ExpressionSpecification,
+      filter: localLineFilter(),
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': [
           'interpolate', ['linear'], ['zoom'],
-          14.5, STREET_COLORS.avenueGold, STREETS_DETAIL_ZOOM, STREET_COLORS.asphaltMajor,
+          14.8, STREET_COLORS.localWhite, 15.8, STREET_COLORS.asphalt,
         ] as unknown as ExpressionSpecification,
-        'line-width': meterWidthExpr(majorAsphaltMExpr),
-        'line-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.92, 13, 1] as unknown as ExpressionSpecification,
+        'line-width': meterWidthExpr(localAsphaltMExpr),
+        'line-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0.45, 14.5, 1] as unknown as ExpressionSpecification,
       },
     },
     {
@@ -393,26 +393,26 @@ export function cityLayerDefinitions(): LayerSpecification[] {
       paint: {
         'line-color': [
           'interpolate', ['linear'], ['zoom'],
-          14.5, STREET_COLORS.secondaryPeach, STREETS_DETAIL_ZOOM, STREET_COLORS.asphaltSecondary,
+          14.5, STREET_COLORS.secondaryPeach, STREETS_DETAIL_ZOOM, STREET_COLORS.asphalt,
         ] as unknown as ExpressionSpecification,
         'line-width': meterWidthExpr(secondaryAsphaltMExpr),
         'line-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 13.5, 1] as unknown as ExpressionSpecification,
       },
     },
     {
-      id: 'roads-local',
+      id: 'roads-major',
       type: 'line',
       source: CITY_SOURCE,
       'source-layer': 'roads',
-      filter: localLineFilter(),
+      filter: ['all', filterGroup(['major']), notBusCorridorExpr] as unknown as ExpressionSpecification,
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': [
           'interpolate', ['linear'], ['zoom'],
-          14.8, STREET_COLORS.localWhite, 15.8, STREET_COLORS.asphaltLocal,
+          14.5, STREET_COLORS.avenueGold, STREETS_DETAIL_ZOOM, STREET_COLORS.asphalt,
         ] as unknown as ExpressionSpecification,
-        'line-width': meterWidthExpr(localAsphaltMExpr),
-        'line-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0.45, 14.5, 1] as unknown as ExpressionSpecification,
+        'line-width': meterWidthExpr(majorAsphaltMExpr),
+        'line-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.92, 13, 1] as unknown as ExpressionSpecification,
       },
     },
     {

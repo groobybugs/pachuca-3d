@@ -122,6 +122,42 @@ export function cacheTerrainCoords(map: MaplibreMap): void {
   });
 }
 
+/** Lo que se usa de CompositeExpressionBinder, la clase interna de MapLibre para anchos que dependen de zoom y de dato. */
+interface WidthBinder {
+  uniformNames: string[];
+  zoom: number;
+  expression: { interpolationType?: { name: string; base?: number }; interpolationFactor(zoom: number, low: number, high: number): number };
+  setUniform(uniform: { set(value: number): void }, globals: { zoom: number }, ...rest: unknown[]): void;
+}
+
+/**
+ * Con la cámara inclinada, lo lejano usa teselas de menor zoom y MapLibre topa ahí el ancho de línea: la misma calle
+ * se angostaba de golpe en la orilla de la tesela. Los anchos en metros se duplican en cada zoom (exponencial base 2),
+ * así que sin ese tope salen exactos desde cualquier tesela.
+ */
+export function keepLineWidthsInMeters(map: MaplibreMap): void {
+  const onData = (event: { tile?: { buckets?: Record<string, unknown> } }): void => {
+    for (const bucket of Object.values(event.tile?.buckets ?? {})) {
+      const configs = (bucket as { programConfigurations?: { programConfigurations?: Record<string, { binders?: Record<string, WidthBinder> }> } })
+        .programConfigurations?.programConfigurations ?? {};
+      for (const { binders } of Object.values(configs)) {
+        const binder = binders?.['line-width'];
+        if (binder?.uniformNames?.[0] !== 'u_width_t') continue;
+        const proto = Object.getPrototypeOf(binder) as WidthBinder;
+        const original = proto.setUniform;
+        proto.setUniform = function (this: WidthBinder, uniform, globals, ...rest) {
+          if (this.uniformNames[0] !== 'u_width_t' || this.expression.interpolationType?.base !== 2) {
+            original.call(this, uniform, globals, ...rest);
+          } else uniform.set(this.expression.interpolationFactor(globals.zoom, this.zoom, this.zoom + 1));
+        };
+        map.off('sourcedata', onData);
+        return;
+      }
+    }
+  };
+  map.on('sourcedata', onData);
+}
+
 /** Cota del punto más alto dentro de una huella cuadrada; null si el DEM aún no carga. */
 export function highestGround(map: MaplibreMap, lng: number, lat: number, halfSpanM: number): number | null {
   const dLng = halfSpanM / 2 / (111320 * Math.cos((lat * Math.PI) / 180));

@@ -12,9 +12,7 @@ export const CROSSWALK_LAYER_ID = 'roads-crosswalks';
 export const ATLAS_LIFE_EVENT = 'atlas-life';
 
 export const STREET_COLORS = {
-  asphaltMajor: '#8d8a86',
-  asphaltSecondary: '#99958f',
-  asphaltLocal: '#a5a19a',
+  asphalt: '#99958f', // Uno solo: con un gris por clase, la punta de cada calle se veía encima de la avenida.
   sidewalk: '#d9d2c6',
   sidewalkHierarchy: '#f1ebdf',
   kerb: '#a69c8c',

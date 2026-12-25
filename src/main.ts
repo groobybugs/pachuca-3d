@@ -593,11 +593,11 @@ syncSwatch('.sw-facade-marfil', FACADE_SWATCH_COLORS.marfil);
 syncSwatch('.sw-facade-ladrillo', FACADE_SWATCH_COLORS.ladrillo);
 syncSwatch('.sw-facade-durazno', FACADE_SWATCH_COLORS.durazno);
 syncSwatch('.sw-facade-gris', FACADE_SWATCH_COLORS.gris);
-syncSwatch('.sw-road-asphalt', STREET_COLORS.asphaltMajor);
+syncSwatch('.sw-road-asphalt', STREET_COLORS.asphalt);
 syncSwatch('.sw-road-sidewalk', STREET_COLORS.sidewalk);
 syncSwatch('.sw-road-bus', STREET_COLORS.busLane);
 syncSwatch('.sw-road-avenue', STREET_COLORS.avenueGold);
 const miniSwatches = document.querySelectorAll('.legend-mini-swatches i');
-[STREET_COLORS.asphaltMajor, STREET_COLORS.sidewalk, STREET_COLORS.busLane].forEach((color, i) => {
+[STREET_COLORS.asphalt, STREET_COLORS.sidewalk, STREET_COLORS.busLane].forEach((color, i) => {
   miniSwatches[i]?.setAttribute('style', `background:${color}`);
 });

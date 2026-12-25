@@ -33,6 +33,9 @@ El ancho por clase es un valor típico, no una medida: 13 % de las calles reside
 
 Resultado: calles que pisan fachadas, de 9.4 % a 0.13 % de la red. Los ejes de OSM se conservan intactos en z12 a z15. Las líneas se guardan 64 unidades (9 m en z16) más allá del borde de cada tesela; con 8, las avenidas que cruzan en diagonal quedaban mordidas en la unión. Coches y peatones usan el mismo ancho (`data/vida/`).
 
+### Mismo ancho cerca y lejos
+Con la cámara inclinada, MapLibre dibuja lo lejano con teselas de menor zoom y ahí topaba el ancho de línea: una calle se angostaba de golpe en la orilla de la tesela y dejaba banquetas y puntas cortadas. `keepLineWidthsInMeters` (`src/mapUtils.ts`) quita ese tope solo a los anchos exponenciales de base 2, que son los que están en metros.
+
 Las capas `roads-local*` excluyen además clases no viales presentes en los datos (`platform`, `construction`, `ladder`, `services`).
 
 ### Colores y transición
@@ -43,10 +46,8 @@ Las capas `roads-local*` excluyen además clases no viales presentes en los dato
 - **Transición suave hacia asfalto**:
   - Mayor y secundaria interpolan color entre z14.5 y z15.5.
   - Local interpola de blanco a asfalto entre z14.8 y z15.8.
-- **Asfalto gris cálido por clase** (nunca negro):
-  - Mayor `#8d8a86`.
-  - Secundaria `#99958f`.
-  - Local `#a5a19a`.
+- **Asfalto gris cálido** `#99958f` en todas las clases. Con un gris por clase, la punta redonda de cada calle se veía encima de la avenida.
+- **Orden**: guarniciones, banquetas, y luego asfalto local, secundario y mayor.
 - **Banquetas y guarnición**:
   - Banquetas como carcasa clara `#d9d2c6` (`roads-casing`, `roads-local-casing`).
   - Línea de guarnición delgada `#a69c8c` (`roads-kerb`, `roads-local-kerb`) en anillo exterior de 0.8 m adicional, de modo que asoma 0.4 m por lado.

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Map as MaplibreMap } from 'maplibre-gl';
-import { cacheTerrainCoords, cacheTerrainZoom, highestGround, requestAnimationRepaint, throttleIdle } from '../src/mapUtils';
+import { cacheTerrainCoords, cacheTerrainZoom, highestGround, keepLineWidthsInMeters, requestAnimationRepaint, throttleIdle } from '../src/mapUtils';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -97,5 +97,35 @@ describe('cacheTerrainCoords', () => {
     expect(calls).toBe(3);
     manager.getTerrainCoords({ key: 't1' }, {}); // Las imágenes con rango propio no se guardan.
     expect(calls).toBe(4);
+  });
+});
+
+describe('keepLineWidthsInMeters', () => {
+  it('una calle mide lo mismo desde una tesela cercana y desde una lejana', () => {
+    // Igual que CompositeExpressionBinder de MapLibre 5.24.2, con su tope de 0 a 1.
+    class Binder {
+      uniformNames = ['u_width_t'];
+      constructor(public zoom: number, public expression: { interpolationType: { name: string; base: number }; interpolationFactor: (z: number, a: number, b: number) => number }) {}
+      setUniform(uniform: { set: (v: number) => void }, globals: { zoom: number }): void {
+        uniform.set(Math.min(1, Math.max(0, this.expression.interpolationFactor(globals.zoom, this.zoom, this.zoom + 1))));
+      }
+    }
+    const meters = { interpolationType: { name: 'exponential', base: 2 }, interpolationFactor: (z: number, a: number) => 2 ** (z - a) - 1 };
+    const linear = { interpolationType: { name: 'linear', base: 1 }, interpolationFactor: (z: number, a: number) => z - a };
+    const px = (b: Binder, zoom: number): number => {
+      let t = 0;
+      b.setUniform({ set: (v) => { t = v; } }, { zoom });
+      return 2 ** b.zoom + (2 ** (b.zoom + 1) - 2 ** b.zoom) * t;
+    };
+    const far = new Binder(17, meters);
+    expect(px(far, 19.3)).toBeCloseTo(2 ** 18, 3);
+    let onData: ((e: unknown) => void) | null = null;
+    const map = { on: (_: string, fn: (e: unknown) => void) => { onData = fn; }, off: () => { onData = null; } };
+    keepLineWidthsInMeters(map as unknown as MaplibreMap);
+    onData!({ tile: { buckets: { parks: {} } } });
+    onData!({ tile: { buckets: { roads: { programConfigurations: { programConfigurations: { roads: { binders: { 'line-width': far } } } } } } } });
+    expect(onData).toBeNull();
+    for (const tileZoom of [15, 17, 19, 20]) expect(px(new Binder(tileZoom, meters), 19.3)).toBeCloseTo(2 ** 19.3, 3);
+    expect(px(new Binder(17, linear), 19.3)).toBe(2 ** 18); // Otros anchos siguen con el tope original.
   });
 });

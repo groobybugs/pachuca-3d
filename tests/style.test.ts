@@ -189,26 +189,17 @@ describe('estilo cartográfico local', () => {
     expect(kerbM - casingM).toBeLessThan(1.2);
   });
 
-  it('asfalto gris cálido en rango #8d8a86..#a5a19a, banquetas #d9d2c6 y jerarquía dorada/durazno/blanca al alejar', () => {
-    const low = hexChannels('#8d8a86');
-    const high = hexChannels('#a5a19a');
-    for (const hex of [STREET_COLORS.asphaltMajor, STREET_COLORS.asphaltSecondary, STREET_COLORS.asphaltLocal]) {
-      const ch = hexChannels(hex);
-      for (let i = 0; i < 3; i++) {
-        expect(ch[i]).toBeGreaterThanOrEqual(low[i]);
-        expect(ch[i]).toBeLessThanOrEqual(high[i]);
-      }
-      expect(hex).not.toBe('#000000');
-    }
+  it('un solo asfalto gris cálido, banquetas #d9d2c6 y jerarquía dorada/durazno/blanca al alejar', () => {
+    expect(STREET_COLORS.asphalt).toBe('#99958f');
 
     const colorJson = (id: string) => JSON.stringify((layers.find((l) => l.id === id)!.paint as Record<string, unknown>)['line-color']);
     expect(colorJson('roads-major')).toContain(STREET_COLORS.avenueGold);
-    expect(colorJson('roads-major')).toContain(STREET_COLORS.asphaltMajor);
+    expect(colorJson('roads-major')).toContain(STREET_COLORS.asphalt);
     expect(colorJson('roads-major')).toContain(String(STREETS_DETAIL_ZOOM));
     expect(colorJson('roads-secondary')).toContain(STREET_COLORS.secondaryPeach);
-    expect(colorJson('roads-secondary')).toContain(STREET_COLORS.asphaltSecondary);
+    expect(colorJson('roads-secondary')).toContain(STREET_COLORS.asphalt);
     expect(colorJson('roads-local')).toContain(STREET_COLORS.localWhite);
-    expect(colorJson('roads-local')).toContain(STREET_COLORS.asphaltLocal);
+    expect(colorJson('roads-local')).toContain(STREET_COLORS.asphalt);
     expect(colorJson('roads-casing')).toContain(STREET_COLORS.sidewalk);
     expect(STREET_COLORS.sidewalk).toBe('#d9d2c6');
   });
@@ -249,10 +240,13 @@ describe('estilo cartográfico local', () => {
     for (const id of ['roads-casing', 'roads-major', 'roads-secondary', 'roads-local', 'roads-bus-corridor', 'roads-path']) {
       expect(idx(id)).toBeLessThan(bIdx);
     }
+    // Ninguna guarnición cruza una banqueta y ninguna calle pinta su punta sobre una avenida.
+    const bottomUp = ['roads-kerb', 'roads-local-kerb', 'roads-casing', 'roads-local-casing', 'roads-local', 'roads-secondary', 'roads-major'];
+    expect(bottomUp.map(idx)).toEqual(bottomUp.map(idx).sort((a, b) => a - b));
 
     for (const [id, asphalt] of [
-      ['roads-label-major', STREET_COLORS.asphaltMajor],
-      ['roads-label-local', STREET_COLORS.asphaltLocal],
+      ['roads-label-major', STREET_COLORS.asphalt],
+      ['roads-label-local', STREET_COLORS.asphalt],
     ] as const) {
       const l = layers.find((x) => x.id === id)!;
       expect(idx(id)).toBeGreaterThan(bIdx);
@@ -298,7 +292,7 @@ describe('estilo cartográfico local', () => {
     const legEnd = html.indexOf('</aside>', legStart);
     const legHtml = html.slice(legStart, legEnd);
     expect(legHtml).toContain('Tráfico simulado');
-    expect(legHtml).toContain(`class="sw sw-road-asphalt" style="background:${STREET_COLORS.asphaltMajor}"`);
+    expect(legHtml).toContain(`class="sw sw-road-asphalt" style="background:${STREET_COLORS.asphalt}"`);
     expect(legHtml).toContain(`class="sw sw-road-sidewalk" style="background:${STREET_COLORS.sidewalk}"`);
     expect(legHtml).toContain(`class="sw sw-road-bus" style="background:${STREET_COLORS.busLane}"`);
     expect(legHtml).toContain(`class="sw sw-road-avenue" style="background:${STREET_COLORS.avenueGold}"`);

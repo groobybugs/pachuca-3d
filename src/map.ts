@@ -27,7 +27,7 @@ import {
 } from './style';
 import { setFarFacadesMode } from './farFacades';
 import { installGreen } from './green';
-import { cacheTerrainCoords, cacheTerrainZoom, throttleIdle } from './mapUtils';
+import { cacheTerrainCoords, cacheTerrainZoom, keepLineWidthsInMeters, throttleIdle } from './mapUtils';
 import { Vegetation3DLayer } from './vegetation';
 import { buildDemSource, probeDem, registerAtlasProtocols } from './terrain';
 import type { AtlasStatus, CityInfo, HeightSource, Landmark } from './types';
@@ -201,6 +201,7 @@ export class AtlasController {
     throttleIdle(this.map);
     cacheTerrainZoom(this.map, (value) => maplibregl.LngLat.convert(value));
     cacheTerrainCoords(this.map);
+    keepLineWidthsInMeters(this.map);
     this.map.on('idle', () => {
       // El DEM de destino puede terminar de cargar después del vuelo.
       const ground = this.map.getTerrain() && this.map.queryTerrainElevation(this.map.getCenter());
