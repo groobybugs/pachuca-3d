@@ -1,9 +1,9 @@
 {
-  "archive_bytes": 6505599,
-  "global_max_tile_gz_bytes": 240338,
+  "archive_bytes": 10648357,
+  "global_max_tile_gz_bytes": 321396,
   "top5_largest_tiles": [
     {
-      "bytes": 240338,
+      "bytes": 321396,
       "zxy": [
         12,
         924,
@@ -11,7 +11,7 @@
       ]
     },
     {
-      "bytes": 204523,
+      "bytes": 214767,
       "zxy": [
         14,
         3698,
@@ -19,7 +19,7 @@
       ]
     },
     {
-      "bytes": 199743,
+      "bytes": 209710,
       "zxy": [
         13,
         1848,
@@ -27,7 +27,7 @@
       ]
     },
     {
-      "bytes": 192238,
+      "bytes": 205044,
       "zxy": [
         14,
         3697,
@@ -35,7 +35,7 @@
       ]
     },
     {
-      "bytes": 180610,
+      "bytes": 192398,
       "zxy": [
         14,
         3696,
@@ -46,16 +46,16 @@
   "header": {
     "version": 3,
     "root_offset": 127,
-    "root_length": 1026,
-    "metadata_offset": 1153,
-    "metadata_length": 427,
-    "leaf_directory_offset": 1580,
+    "root_length": 1372,
+    "metadata_offset": 1499,
+    "metadata_length": 441,
+    "leaf_directory_offset": 1940,
     "leaf_directory_length": 0,
-    "tile_data_offset": 1580,
-    "tile_data_length": 6504019,
-    "addressed_tiles_count": 377,
-    "tile_entries_count": 376,
-    "tile_contents_count": 367,
+    "tile_data_offset": 1940,
+    "tile_data_length": 10646417,
+    "addressed_tiles_count": 521,
+    "tile_entries_count": 520,
+    "tile_contents_count": 513,
     "clustered": true,
     "internal_compression": "Compression.GZIP",
     "tile_compression": "Compression.GZIP",
@@ -63,7 +63,7 @@
     "min_zoom": 12,
     "max_zoom": 16,
     "min_lon_e7": -987950000,
-    "min_lat_e7": 200800000,
+    "min_lat_e7": 200500000,
     "max_lon_e7": -987100000,
     "max_lat_e7": 201550000,
     "center_zoom": 15,
@@ -75,9 +75,9 @@
       "x": 924,
       "y": 1814,
       "layers": {
-        "buildings": 1823,
-        "roads": 12164,
-        "parks": 226
+        "buildings": 2569,
+        "roads": 15904,
+        "parks": 270
       }
     },
     "13": {
@@ -85,7 +85,7 @@
       "y": 3628,
       "layers": {
         "buildings": 4947,
-        "roads": 4091,
+        "roads": 4171,
         "parks": 29
       }
     },
@@ -94,7 +94,7 @@
       "y": 7256,
       "layers": {
         "buildings": 10346,
-        "roads": 1739,
+        "roads": 1786,
         "parks": 17
       }
     },
@@ -103,7 +103,7 @@
       "y": 14513,
       "layers": {
         "buildings": 2897,
-        "roads": 543,
+        "roads": 580,
         "parks": 7
       }
     },
@@ -112,131 +112,133 @@
       "y": 29026,
       "layers": {
         "buildings": 840,
-        "roads": 198,
+        "roads": 942,
         "parks": 2
       }
     }
   },
-  "tiles_sampled": 196,
+  "tiles_sampled": 241,
   "sampled_layer_instances": {
-    "buildings": 231576,
-    "roads": 59093,
-    "parks": 1075
+    "buildings": 319208,
+    "roads": 103078,
+    "parks": 1391
   },
   "per_zoom_sampled": {
     "12": {
-      "buildings": 1857,
-      "roads": 12818,
-      "parks": 228
+      "buildings": 2799,
+      "roads": 18527,
+      "parks": 309
     },
     "13": {
-      "buildings": 13026,
-      "roads": 13111,
-      "parks": 238
+      "buildings": 18385,
+      "roads": 18855,
+      "parks": 317
     },
     "14": {
-      "buildings": 92029,
-      "roads": 13465,
-      "parks": 242
+      "buildings": 131262,
+      "roads": 19343,
+      "parks": 320
     },
     "15": {
-      "buildings": 93131,
-      "roads": 14285,
-      "parks": 259
+      "buildings": 132731,
+      "roads": 20533,
+      "parks": 342
     },
     "16": {
-      "buildings": 31533,
-      "roads": 5414,
-      "parks": 108
+      "buildings": 34031,
+      "roads": 25820,
+      "parks": 103
     }
   },
   "building_h_min_median_max_m": [
     1.5,
-    3.0,
+    4.0,
     100.0
   ],
   "building_source_sampled": {
-    "estimated": 204739,
-    "measured": 26333,
-    "floors": 504
+    "estimated": 35435,
+    "inegi": 235361,
+    "google": 21603,
+    "measured": 26314,
+    "floors": 495
   },
   "roads_sampled": {
-    "total": 59093,
-    "named": 32575,
+    "total": 103078,
+    "named": 65430,
     "top_classes": [
       [
         "residential",
-        26587
+        58691
       ],
       [
         "service",
-        9163
+        12547
       ],
       [
         "footway",
-        8336
+        9712
       ],
       [
         "living_street",
-        3429
-      ],
-      [
-        "primary",
-        2192
+        4183
       ],
       [
         "tertiary",
-        1771
+        3835
       ],
       [
-        "steps",
-        1402
+        "primary",
+        3350
       ],
       [
         "secondary",
-        1379
+        2196
+      ],
+      [
+        "steps",
+        1523
       ],
       [
         "primary_link",
-        955
+        1238
       ],
       [
         "pedestrian",
-        945
-      ],
-      [
-        "track",
-        653
+        1128
       ],
       [
         "unclassified",
-        464
+        909
+      ],
+      [
+        "track",
+        846
       ],
       [
         "path",
-        419
-      ],
-      [
-        "cycleway",
-        293
+        563
       ],
       [
         "secondary_link",
-        280
+        510
+      ],
+      [
+        "busway",
+        482
       ]
     ]
   },
-  "parks_named_sampled": 255,
+  "parks_named_sampled": 317,
   "dem": {
-    "png_count": 69,
+    "tile_count": 78,
     "zooms": [
       10,
       11,
       12,
       13
     ],
-    "sample_elev_min_m": 211.09,
-    "sample_elev_max_m": 3129.08
+    "sample_elev_min_m": 211.0,
+    "sample_elev_max_m": 3129.0
   },
   "all_assertions_passed": true
 }

@@ -668,7 +668,8 @@ describe('chunkWorker.ts de extremo a extremo (PMTiles FetchSource + transferenc
 
     const mockFetch = vi.fn(async (input: unknown, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : String((input as { url?: string }).url ?? input);
-      if (url !== localUrl) return new Response('not found', { status: 404 });
+      // Cada pedazo lleva su rango en la dirección; ver src/archive.ts.
+      if (!url.startsWith(`${localUrl}?r=`)) return new Response('not found', { status: 404 });
       const signal = init?.signal as AbortSignal | undefined;
       if (signal?.aborted) throw new DOMException('AbortError', 'AbortError');
       const headers = new Headers(init?.headers as HeadersInit | undefined);

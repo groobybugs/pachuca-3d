@@ -11,7 +11,8 @@ export const CITY_MIN_CHUNKS = 9;
 export const CITY_MAX_CHUNKS = 16;
 export const CITY_MAX_TRIANGLES = 1_500_000;
 export const CITY_NEAR_RADIUS_M = 380;
-export const CITY_NEIGHBOR_RADIUS = 2;
+// Un vecino basta: comparado en las 347 teselas, el resultado es idéntico al de dos.
+export const CITY_NEIGHBOR_RADIUS = 1;
 export const CHUNK_CLOCK_ID = 81099;
 export const DEFAULT_CHUNK_ORIGIN: [number, number] = [-98.7318009, 20.1275717];
 export const CHUNK_EARTH_CIRCUMFERENCE = 2 * Math.PI * 6378137;

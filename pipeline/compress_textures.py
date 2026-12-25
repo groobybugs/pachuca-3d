@@ -1,38 +1,30 @@
 #!/usr/bin/env python3
-"""Reduce las texturas de suelo a PNG de paleta (sin cambiar nombre ni tamaño). Se ejecuta al final del pipeline."""
+"""Convierte las texturas originales (pipeline/textures/*.png) al WebP que baja el mapa (public/textures/)."""
 
 from __future__ import annotations
 
-import io
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image
 
-TEXTURES = Path(__file__).resolve().parent.parent / "public" / "textures"
-MAX_MEAN_ERROR = 3.0  # Diferencia media por canal (0 a 255) que no se percibe en el mapa.
+ROOT = Path(__file__).resolve().parent
+SOURCE = ROOT / "textures"
+TARGET = ROOT.parent / "public" / "textures"
+QUALITY = 90
 
 
 def main() -> None:
+    TARGET.mkdir(parents=True, exist_ok=True)
     before = after = 0
-    for path in sorted(TEXTURES.glob("*.png")):
-        raw = path.read_bytes()
-        before += len(raw)
-        img = Image.open(io.BytesIO(raw))
-        best = raw
-        if img.mode == "RGB" or (img.mode == "RGBA" and img.getextrema()[3] == (255, 255)):
-            rgb = img.convert("RGB")
-            for colors in (16, 32, 48, 64, 96, 128):
-                small = rgb.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-                error = max(ImageStat.Stat(ImageChops.difference(rgb, small.convert("RGB"))).mean)
-                if error <= MAX_MEAN_ERROR:
-                    buf = io.BytesIO()
-                    small.save(buf, format="PNG", optimize=True)
-                    if len(buf.getvalue()) < len(raw):
-                        best = buf.getvalue()
-                        path.write_bytes(best)
-                        print(f"{path.name}: {len(raw)} -> {len(best)} ({colors} colores, error {error:.2f})")
-                    break
-        after += len(best)
+    for path in sorted(SOURCE.glob("*.png")):
+        img = Image.open(path).convert("RGBA")
+        if img.getextrema()[3][0] == 255:
+            img = img.convert("RGB")
+        out = TARGET / f"{path.stem}.webp"
+        img.save(out, format="WEBP", quality=QUALITY, method=6)
+        before += path.stat().st_size
+        after += out.stat().st_size
+        print(f"{path.name}: {path.stat().st_size} -> {out.stat().st_size}")
     print(f"total: {before} -> {after}")
 
 

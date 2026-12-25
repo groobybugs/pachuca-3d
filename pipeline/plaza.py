@@ -9,11 +9,11 @@ Inputs:
     building footprints.
 
 Textures are original, deterministic Pillow/NumPy drawings (no external images):
-  - public/textures/cantera_pavers.png: seamless warm-gray cantera paving (#cfc6b6),
+  - pipeline/textures/cantera_pavers.png: seamless warm-gray cantera paving (#cfc6b6),
     one stone family, hue spread < 4 deg, tone spread < 6 %, fine joints.
-  - public/textures/grass.png: seamless 256x256 muted Mexican highland grass with
+  - pipeline/textures/grass.png: seamless 256x256 muted Mexican highland grass with
     soft mowing bands and dry olive patches.
-  - public/textures/tree_canopy_0..3.png: multi-tone leafy canopies with soft
+  - pipeline/textures/tree_canopy_0..3.png: multi-tone leafy canopies with soft
     drop shadow and generous transparent margins (no clipped sprites).
 
 Run (offline once Overpass JSON is saved):
@@ -586,7 +586,7 @@ def main() -> None:
     ap.add_argument("--streets-cache", type=Path, default=Path("/tmp/osm_highways.json"))
     ap.add_argument("--buildings-cache", type=Path, default=Path("/tmp/overture_building_bbox.pkl"))
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parent.parent / "public" / "data" / "plaza.geojson")
-    ap.add_argument("--textures-dir", type=Path, default=Path(__file__).resolve().parent.parent / "public" / "textures")
+    ap.add_argument("--textures-dir", type=Path, default=Path(__file__).resolve().parent / "textures")
     args = ap.parse_args()
 
     if args.fetch or not args.input.exists():

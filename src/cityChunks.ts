@@ -39,8 +39,9 @@ import {
 export const CITY_CHUNKS_LAYER_ID = 'city-chunks-3d';
 export const CITY_CHUNKS_PMTILES_REL = 'data/city.pmtiles';
 const RESTORE_HARD_TIMEOUT_MS = 4000;
-const ELEV_BATCH_QUERIES = 96;
-const ELEV_BATCH_BUDGET_MS = 1.8;
+// Con la cámara en movimiento se asienta poco por cuadro; quieta, se termina pronto de texturizar.
+const ELEV_BATCH_MOVING = { queries: 96, ms: 1.8 };
+const ELEV_BATCH_STILL = { queries: 1200, ms: 10 };
 
 type ThreeNS = typeof import('three');
 
@@ -723,7 +724,7 @@ export class CityChunksLayer implements CustomLayerInterface {
     return true;
   }
 
-  private processElevationBatch(deadlineMs: number): boolean {
+  private processElevationBatch(deadlineMs: number, maxQueries: number): boolean {
     if (!this.map || this.bundles.size === 0) return false;
     const terrainOn = Boolean(this.map.getTerrain());
     const lat0Rad = (this.origin[1] * Math.PI) / 180;
@@ -776,7 +777,7 @@ export class CityChunksLayer implements CustomLayerInterface {
       const ranges = new Map<BufferAttribute, Array<[number, number]>>();
       while (
         bundle.initialCursor < bundle.buildings.length &&
-        queries < ELEV_BATCH_QUERIES &&
+        queries < maxQueries &&
         (queries < 16 || performance.now() < deadlineMs)
       ) {
         const idx = bundle.initialCursor++;
@@ -796,7 +797,7 @@ export class CityChunksLayer implements CustomLayerInterface {
     }
 
     // 2) Refinamiento incremental de chunks ya visibles (a lo sumo 1 chunk por frame).
-    if (queries === 0 || (performance.now() < deadlineMs && queries < ELEV_BATCH_QUERIES)) {
+    if (queries === 0 || (performance.now() < deadlineMs && queries < maxQueries)) {
       while (this.refineQueue.length > 0) {
         const key = this.refineQueue[0];
         const bundle = this.bundles.get(key);
@@ -809,7 +810,7 @@ export class CityChunksLayer implements CustomLayerInterface {
         const n = bundle.buildings.length;
         let visited = 0;
         let touched = 0;
-        while (visited < n && touched < ELEV_BATCH_QUERIES && (touched < 12 || performance.now() < deadlineMs)) {
+        while (visited < n && touched < maxQueries && (touched < 12 || performance.now() < deadlineMs)) {
           const idx = bundle.refineCursor % n;
           bundle.refineCursor++;
           visited++;
@@ -1018,8 +1019,9 @@ export class CityChunksLayer implements CustomLayerInterface {
       }
     }
 
-    if (this.bundles.size > 0 && performance.now() - frameStart < 3.0) {
-      if (this.processElevationBatch(Math.min(frameStart + 3.2, performance.now() + ELEV_BATCH_BUDGET_MS))) progress = true;
+    const batch = this.map.isMoving() ? ELEV_BATCH_MOVING : ELEV_BATCH_STILL;
+    if (this.bundles.size > 0 && performance.now() - frameStart < batch.ms + 1.2) {
+      if (this.processElevationBatch(Math.min(frameStart + batch.ms + 1.4, performance.now() + batch.ms), batch.queries)) progress = true;
     }
 
     const hasDrawable = this.bundles.size > 0;

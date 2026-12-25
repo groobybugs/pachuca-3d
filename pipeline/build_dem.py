@@ -40,9 +40,14 @@ def mercator_bounds(z: int, x: int, y: int) -> tuple[float, float, float, float]
     return xmin, ymin, xmax, ymax
 
 
-def encode_terrarium(elev: np.ndarray) -> np.ndarray:
-    # GLO-30 no tiene detalle menor a 1/16 m; guardar 1/256 m solo agrega ruido que no se comprime.
-    val = np.rint((elev + 32768.0) * 16.0).astype(np.int64) * 16
+# Escalón de altura por zoom, en metros. GLO-30 tiene error de metros: guardar centímetros solo agrega ruido
+# que no se comprime. El escalón crece con el tamaño del píxel (18 m en z13, 144 m en z10).
+STEP_M = {13: 0.25, 12: 0.5}
+STEP_FAR_M = 1.0
+
+
+def encode_terrarium(elev: np.ndarray, step_m: float) -> np.ndarray:
+    val = np.rint(np.rint((elev + 32768.0) / step_m) * step_m * 256.0).astype(np.int64)
     r = (val >> 16) & 0xFF
     g = (val >> 8) & 0xFF
     b = val & 0xFF
@@ -105,7 +110,7 @@ def build_dem(
                     elev_min = bmin if elev_min is None else min(elev_min, bmin)
                     elev_max = bmax if elev_max is None else max(elev_max, bmax)
 
-                    rgb = encode_terrarium(dst)
+                    rgb = encode_terrarium(dst, STEP_M.get(z, STEP_FAR_M))
                     p = out_dir / str(z) / str(x) / f"{y}.webp"
                     p.parent.mkdir(parents=True, exist_ok=True)
                     Image.fromarray(rgb, mode="RGB").save(p, format="WEBP", lossless=True, quality=100, method=6)

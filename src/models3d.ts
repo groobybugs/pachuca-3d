@@ -13,7 +13,7 @@ interface ModelEntry {
   lod1: Object3D | null;
   lod0Requested: boolean;
   lod1Requested: boolean;
-  lod0Loaded: boolean;
+  loaded: boolean;
   lod1Failed: boolean;
   failed: boolean;
   activeLod: 0 | 1;
@@ -22,6 +22,7 @@ interface ModelEntry {
 
 export const LOD1_ZOOM = 17.2;
 export const LOD1_SELECTED_ZOOM = 16.4;
+const MODEL_LOAD_RADIUS_M = 2500;
 
 export function chooseLod(zoom: number, isSelected: boolean): 0 | 1 {
   return zoom >= (isSelected ? LOD1_SELECTED_ZOOM : LOD1_ZOOM) ? 1 : 0;
@@ -127,7 +128,7 @@ export class Landmarks3DLayer implements CustomLayerInterface {
           lod1: null,
           lod0Requested: false,
           lod1Requested: false,
-          lod0Loaded: false,
+          loaded: false,
           lod1Failed: false,
           failed: false,
           activeLod: 0,
@@ -228,18 +229,22 @@ export class Landmarks3DLayer implements CustomLayerInterface {
     if (!this.loader || this.disposed) return;
     const bounds = this.map.getBounds();
     const zoom = this.map.getZoom();
+    const camera = this.map.getCenter();
     for (const entry of this.entries.values()) {
       const [lon, lat] = entry.landmark.center;
       const inView = bounds.contains([lon, lat]);
-      if (!entry.lod0Requested && !entry.failed) {
-        entry.lod0Requested = true;
-        this.enqueue(entry, 0);
-      }
-      const want1 = !entry.lod1Requested && !entry.lod1Failed && inView &&
-        (entry.landmark.id === this.selectedId || chooseLod(zoom, false) === 1);
-      if (want1) {
+      const selected = entry.landmark.id === this.selectedId;
+      const detailed = inView && !entry.lod1Failed && (selected || chooseLod(zoom, false) === 1);
+      if (detailed && !entry.lod1Requested) {
         entry.lod1Requested = true;
         this.enqueue(entry, 1);
+      }
+      // Con el modelo detallado no hace falta el simple; los hitos lejanos esperan a que la cámara se acerque.
+      const metres = Math.hypot((lon - camera.lng) * Math.cos((lat * Math.PI) / 180), lat - camera.lat) * 111_320;
+      const near = inView || selected || metres < MODEL_LOAD_RADIUS_M;
+      if (near && !entry.lod0Requested && !entry.failed && (!entry.lod1Requested || entry.lod1Failed)) {
+        entry.lod0Requested = true;
+        this.enqueue(entry, 0);
       }
     }
   }
@@ -257,15 +262,12 @@ export class Landmarks3DLayer implements CustomLayerInterface {
           if (this.disposed) return;
           if (next.lod === 0) {
             next.entry.lod0 = obj;
-            next.entry.lod0Loaded = true;
-            next.entry.failed = false;
-            this.scenes.set(next.entry.landmark.id, this.buildSceneFor(obj));
           } else {
             next.entry.lod1 = obj;
-            next.entry.lod0?.parent?.remove(next.entry.lod0);
-            const scene = this.scenes.get(next.entry.landmark.id);
-            if (scene) scene.add(obj);
           }
+          next.entry.loaded = true;
+          next.entry.failed = false;
+          if (!this.scenes.has(next.entry.landmark.id)) this.scenes.set(next.entry.landmark.id, this.buildSceneFor(obj));
           this.refreshElevations();
           this.updateLodVisibility();
           this.map?.triggerRepaint();
@@ -290,7 +292,7 @@ export class Landmarks3DLayer implements CustomLayerInterface {
     const zoom = this.map.getZoom();
     for (const entry of this.entries.values()) {
       const want = chooseLod(zoom, entry.landmark.id === this.selectedId);
-      const use1 = want === 1 && entry.lod1 !== null;
+      const use1 = entry.lod1 !== null && (want === 1 || entry.lod0 === null);
       entry.activeLod = use1 ? 1 : 0;
       if (entry.lod0 && entry.lod0.parent) entry.lod0.parent.remove(entry.lod0);
       if (entry.lod1 && entry.lod1.parent) entry.lod1.parent.remove(entry.lod1);
@@ -350,7 +352,7 @@ export class Landmarks3DLayer implements CustomLayerInterface {
     let changed = false;
     if (terrainOn) {
       for (const entry of this.entries.values()) {
-        if (!entry.lod0Loaded) continue;
+        if (!entry.loaded) continue;
         const q = this.groundElevation(entry.landmark);
         if (q !== null && Number.isFinite(q) && Math.abs(q - entry.elevation) > 0.05) {
           entry.elevation = q;
@@ -372,7 +374,7 @@ export class Landmarks3DLayer implements CustomLayerInterface {
     renderer.setClearColor(0x000000, 0);
 
     for (const entry of this.entries.values()) {
-      if (!entry.lod0Loaded) continue;
+      if (!entry.loaded) continue;
       const [lon, lat] = entry.landmark.center;
       const pt = this.map.project([lon, lat]);
       if (!shouldDrawModel(pt.x, pt.y, w, h)) continue;
@@ -408,11 +410,11 @@ export class Landmarks3DLayer implements CustomLayerInterface {
     let loaded = 0;
     let failed = 0;
     for (const [id, e] of this.entries) {
-      if (e.lod0Loaded) {
+      if (e.loaded) {
         loaded++;
         loadedIds.push(id);
       }
-      if (e.failed && !e.lod0Loaded) failed++;
+      if (e.failed && !e.loaded) failed++;
       lods[id] = e.activeLod;
     }
     this.onChange?.({ loaded, failed, lods, loadedIds });

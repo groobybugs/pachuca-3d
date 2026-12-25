@@ -269,9 +269,9 @@ export function installGround(map: maplibregl.Map, options: GroundInstallOptions
   if (existing) return existing;
 
   const textureUrls = {
-    asphalt: options.textureUrls?.asphalt ?? 'textures/ground_asphalt.png',
-    paving: options.textureUrls?.paving ?? 'textures/ground_paving.png',
-    rubber: options.textureUrls?.rubber ?? 'textures/ground_rubber.png',
+    asphalt: options.textureUrls?.asphalt ?? 'textures/ground_asphalt.webp',
+    paving: options.textureUrls?.paving ?? 'textures/ground_paving.webp',
+    rubber: options.textureUrls?.rubber ?? 'textures/ground_rubber.webp',
   };
 
   const promise = (async () => {

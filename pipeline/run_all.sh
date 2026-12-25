@@ -100,7 +100,7 @@ if [ ! -s "$WORKDIR/reloj_wiki.json" ] || [ "${FORCE_OSM:-0}" = "1" ]; then
     fi
 fi
 
-# 4. Copernicus GLO-30 COG (public AWS S3) and Terrarium raster-dem PNG tiles z10-13.
+# 4. Copernicus GLO-30 COG (public AWS S3) and Terrarium raster-dem WebP tiles z10-13.
 TIF="$WORKDIR/Copernicus_DSM_COG_10_N20_00_W099_00_DEM.tif"
 if [ ! -s "$TIF" ]; then
     curl -4 -fSL --retry 3 -o "$TIF" \

@@ -1,6 +1,7 @@
 import maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, LayerSpecification } from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
+import { openArchive } from './archive';
 import {
   HEIGHT_LABELS,
   INITIAL_PITCH,
@@ -26,9 +27,9 @@ import {
 } from './style';
 import { setFarFacadesMode, syncRoofFilter } from './farFacades';
 import { installGreen } from './green';
-import { throttleIdle } from './mapUtils';
+import { cacheTerrainZoom, throttleIdle } from './mapUtils';
 import { Vegetation3DLayer } from './vegetation';
-import { buildDemSource, probeDem, probePmtiles, registerAtlasProtocols } from './terrain';
+import { buildDemSource, probeDem, registerAtlasProtocols } from './terrain';
 import type { AtlasStatus, CityInfo, HeightSource, Landmark } from './types';
 
 /** Edificios que reemplaza cada modelo 3D (hide_ids de su meta.json). */
@@ -46,7 +47,7 @@ export interface AtlasCallbacks {
 }
 
 async function fetchJson(url: string): Promise<unknown> {
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
@@ -204,6 +205,7 @@ export class AtlasController {
     });
 
     throttleIdle(this.map);
+    cacheTerrainZoom(this.map, (value) => maplibregl.LngLat.convert(value));
     this.map.on('idle', () => {
       // El DEM de destino puede terminar de cargar después del vuelo.
       const ground = this.map.getTerrain() && this.map.queryTerrainElevation(this.map.getCenter());
@@ -286,10 +288,13 @@ export class AtlasController {
   }
 
   private pmtilesRegistered = false;
+  private readonly cityArchive = openArchive(resolveLocalUrl('data/city.pmtiles'));
 
   private setupProtocolsOnce(): void {
     if (this.pmtilesRegistered) return;
     const protocol = new Protocol();
+    protocol.add(this.cityArchive);
+    protocol.add(openArchive(resolveLocalUrl('data/superficies.pmtiles')));
     maplibregl.addProtocol('pmtiles', protocol.tile);
     this.pmtilesRegistered = true;
   }
@@ -445,9 +450,10 @@ export class AtlasController {
       this.emitStatus();
       return;
     }
-    const probe = await probePmtiles(pmtilesUrl);
-    if (!probe.ok) {
-      this.status.tiles = { state: 'unavailable', reason: probe.reason };
+    try {
+      await this.cityArchive.getHeader();
+    } catch (err) {
+      this.status.tiles = { state: 'unavailable', reason: err instanceof Error ? err.message : 'No se pudo leer city.pmtiles' };
       this.emitStatus();
       return;
     }

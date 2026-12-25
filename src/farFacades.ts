@@ -32,18 +32,18 @@ export const FAR_ROOF_IMAGE_IDS = [
 ] as const;
 
 export const FAR_TEXTURE_FILES: Record<string, string> = {
-  'far-wall-ivory': 'far_wall_ivory.png',
-  'far-wall-sand': 'far_wall_sand.png',
-  'far-wall-terracotta': 'far_wall_terracotta.png',
-  'far-wall-pink': 'far_wall_pink.png',
-  'far-wall-yellow': 'far_wall_yellow.png',
-  'far-wall-blue': 'far_wall_blue.png',
-  'far-wall-sage': 'far_wall_sage.png',
-  'far-wall-block': 'far_wall_block.png',
-  'far-roof-concrete': 'far_roof_concrete.png',
-  'far-roof-waterproofing': 'far_roof_waterproofing.png',
-  'far-roof-zinc': 'far_roof_zinc.png',
-  'far-roof-membrane': 'far_roof_membrane.png',
+  'far-wall-ivory': 'far_wall_ivory.webp',
+  'far-wall-sand': 'far_wall_sand.webp',
+  'far-wall-terracotta': 'far_wall_terracotta.webp',
+  'far-wall-pink': 'far_wall_pink.webp',
+  'far-wall-yellow': 'far_wall_yellow.webp',
+  'far-wall-blue': 'far_wall_blue.webp',
+  'far-wall-sage': 'far_wall_sage.webp',
+  'far-wall-block': 'far_wall_block.webp',
+  'far-roof-concrete': 'far_roof_concrete.webp',
+  'far-roof-waterproofing': 'far_roof_waterproofing.webp',
+  'far-roof-zinc': 'far_roof_zinc.webp',
+  'far-roof-membrane': 'far_roof_membrane.webp',
 };
 
 function buildingHeightExpr(): ExpressionSpecification {

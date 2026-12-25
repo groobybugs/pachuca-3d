@@ -321,10 +321,10 @@ export function installGreen(map: maplibregl.Map, options: GreenInstallOptions =
   if (existing) return existing;
 
   const textureUrls = {
-    grass: options.textureUrls?.grass ?? 'textures/grass.png',
-    wood: options.textureUrls?.wood ?? 'textures/wood.png',
-    scrub: options.textureUrls?.scrub ?? 'textures/scrub.png',
-    pitch: options.textureUrls?.pitch ?? 'textures/pitch.png',
+    grass: options.textureUrls?.grass ?? 'textures/grass.webp',
+    wood: options.textureUrls?.wood ?? 'textures/wood.webp',
+    scrub: options.textureUrls?.scrub ?? 'textures/scrub.webp',
+    pitch: options.textureUrls?.pitch ?? 'textures/pitch.webp',
   };
 
   const promise = (async () => {

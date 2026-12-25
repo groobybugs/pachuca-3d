@@ -123,36 +123,3 @@ export function buildDemSource(spec: DemSpec): RasterDEMSourceSpecification {
     encoding: 'terrarium',
   };
 }
-
-export async function probePmtiles(url: string): Promise<{ ok: boolean; reason?: string }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
-  try {
-    const res = await fetch(url, {
-      headers: { Range: 'bytes=0-63' },
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      controller.abort();
-      return { ok: false, reason: `Archivo vectorial no disponible (HTTP ${res.status})` };
-    }
-    let magicOk = true;
-    if (res.body) {
-      const reader = res.body.getReader();
-      const first = await reader.read();
-      const bytes = first.value;
-      if (bytes && bytes.length >= 7) {
-        const magic = Array.from(bytes.slice(0, 7)).map((b) => String.fromCharCode(b)).join('');
-        magicOk = magic === 'PMTiles';
-      }
-      await reader.cancel().catch(() => undefined);
-    }
-    controller.abort();
-    if (!magicOk) return { ok: false, reason: 'El archivo city.pmtiles no tiene cabecera PMTiles válida' };
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, reason: err instanceof Error ? err.message : 'No se pudo leer city.pmtiles' };
-  } finally {
-    clearTimeout(timer);
-  }
-}

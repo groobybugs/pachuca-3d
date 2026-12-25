@@ -39,6 +39,17 @@ export function loadUses(url?: string): Promise<UsesData> {
   return p;
 }
 
+/** Todo lo que necesita el centro. main.ts lo pide al arrancar para que baje mientras el mapa se monta. */
+export function loadDistrictParts() {
+  return Promise.all([
+    import('three'),
+    import('./finishes') as Promise<FinishesModule>,
+    import('./districtGeometry'),
+    sharedJson('data/centro.json'),
+    loadUses(),
+  ]);
+}
+
 export interface FinishesBundle {
   walls: MeshLambertMaterial[];
   roofs: MeshLambertMaterial[];
@@ -491,16 +502,7 @@ export class District3DLayer implements CustomLayerInterface {
   private ensureLoaded(): Promise<void> {
     if (this.loadPromise) return this.loadPromise;
     this.loadPromise = (async () => {
-      const finishesPromise: Promise<FinishesModule> =
-        // @ts-ignore src/finishes.ts es aportado por el worker de acabados en integración.
-        import('./finishes');
-      const [threeMod, finishesMod, geomMod, rawJson, uses] = await Promise.all([
-        import('three'),
-        finishesPromise,
-        import('./districtGeometry'),
-        sharedJson('data/centro.json'),
-        loadUses(),
-      ]);
+      const [threeMod, finishesMod, geomMod, rawJson, uses] = await loadDistrictParts();
       if (this.disposed) return;
       const shared = this.acquireShared(threeMod, finishesMod.createFinishes);
       const finishes = await shared.getFinishes();

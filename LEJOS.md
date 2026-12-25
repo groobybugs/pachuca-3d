@@ -4,7 +4,7 @@ Módulo opcional `src/farFacades.ts` para que los edificios lejanos de `building
 
 ## Texturas
 
-`pipeline/far_textures.py` genera 12 PNG originales de 64x64 px sin costuras en `public/textures/`:
+`pipeline/far_textures.py` genera 12 PNG originales de 64x64 px sin costuras en `pipeline/textures/`:
 
 - 8 muros: marfil, arena, terracota, rosa pálido, amarillo suave, azul pálido, salvia y block gris, con ventanas pequeñas y 1 o 2 puertas de contraste suave.
 - 4 techos: concreto, impermeabilizante rojo, zinc y membrana clara.

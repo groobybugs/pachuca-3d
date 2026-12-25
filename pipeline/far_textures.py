@@ -10,7 +10,7 @@ import random
 from PIL import Image, ImageDraw
 
 SIZE = 64
-OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", "textures")
+OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
 
 WALLS = [
     ("far_wall_ivory.png", (235, 229, 214), 1),

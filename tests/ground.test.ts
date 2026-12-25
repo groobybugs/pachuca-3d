@@ -660,7 +660,7 @@ describe('src/ground.ts · capas, colores, orden y texturas', () => {
     const names = ['ground_asphalt.png', 'ground_paving.png', 'ground_rubber.png'];
     const seen = new Set<string>();
     for (const name of names) {
-      const bytes = leerBytes(new URL(`../public/textures/${name}`, import.meta.url));
+      const bytes = leerBytes(new URL(`../pipeline/textures/${name}`, import.meta.url));
       expect(bytes.length).toBeGreaterThan(1000);
       const sig = [137, 80, 78, 71, 13, 10, 26, 10];
       for (let i = 0; i < 8; i++) expect(bytes[i]).toBe(sig[i]);

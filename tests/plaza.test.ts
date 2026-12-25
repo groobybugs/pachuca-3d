@@ -247,7 +247,7 @@ describe('plaza, cantera y árboles OSM reales', () => {
 
   it('cantera_pavers.png es una sola familia gris piedra cálida (#cfc6b6), tono < 6 %, hue < 4° y seamless', () => {
     const paver = decodePngRgba(
-      readBytes(new URL('../public/textures/cantera_pavers.png', import.meta.url)),
+      readBytes(new URL('../pipeline/textures/cantera_pavers.png', import.meta.url)),
     );
     expect(paver.width).toBe(256);
     expect(paver.height).toBe(256);
@@ -331,7 +331,7 @@ describe('plaza, cantera y árboles OSM reales', () => {
 
   it('grass.png es pasto verde altiplano apagado seamless y se aplica solo a parques reales en z>=15', () => {
     const grass = decodePngRgba(
-      readBytes(new URL('../public/textures/grass.png', import.meta.url)),
+      readBytes(new URL('../pipeline/textures/grass.png', import.meta.url)),
     );
     expect(grass.width).toBe(256);
     expect(grass.height).toBe(256);
@@ -431,7 +431,7 @@ describe('plaza, cantera y árboles OSM reales', () => {
   it('sprites de copa 160×160 conservan márgenes transparentes sin recortes', () => {
     for (let i = 0; i < 4; i++) {
       const tex = decodePngRgba(
-        readBytes(new URL(`../public/textures/tree_canopy_${i}.png`, import.meta.url)),
+        readBytes(new URL(`../pipeline/textures/tree_canopy_${i}.png`, import.meta.url)),
       );
       expect(tex.width).toBe(160);
       expect(tex.height).toBe(160);

@@ -572,7 +572,7 @@ describe('src/green.ts y src/ground.ts · source compartido, source-layer y orde
       expect(fetchCalls).toHaveLength(7); // 4 texturas verde + 3 texturas ground, cero GeoJSON
       for (const call of fetchCalls) {
         expect(call.url.startsWith('textures/')).toBe(true);
-        expect(call.url.endsWith('.png')).toBe(true);
+        expect(call.url.endsWith('.webp')).toBe(true);
         expect(call.url).not.toContain('.geojson');
         expect(call.url.startsWith('http')).toBe(false);
         expect(call.url.startsWith('/')).toBe(false);

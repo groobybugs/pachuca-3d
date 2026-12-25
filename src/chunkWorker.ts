@@ -2,7 +2,8 @@
  * Module Web Worker de streaming: fetch PMTiles, decodifica MVT, fusiona dueños
  * sin solape entre teselas y construye geometría pura; transfiere typed arrays.
  */
-import { PMTiles } from 'pmtiles';
+import type { PMTiles } from 'pmtiles';
+import { openArchive } from './archive';
 import { buildGeometryData, buildUseStyleMap } from './districtGeometry';
 import {
   CITY_CHUNK_ZOOM,
@@ -282,7 +283,7 @@ ctx.onmessage = (ev: MessageEvent<ChunkWorkerInboundMessage>) => {
   const msg = ev.data;
   if (msg.type === 'init') {
     if (archiveUrl !== msg.pmtilesUrl || !archive) {
-      archive = new PMTiles(msg.pmtilesUrl);
+      archive = openArchive(msg.pmtilesUrl);
       archiveUrl = msg.pmtilesUrl;
       settledTiles.clear();
       pendingTiles.clear();

@@ -166,8 +166,9 @@ describe('far textures on disk', () => {
     let total = 0;
     for (const file of files) {
       expect(file.startsWith('far_')).toBe(true);
-      const url = new URL(`../public/textures/${file}`, import.meta.url);
+      const url = new URL(`../pipeline/textures/${file.replace('.webp', '.png')}`, import.meta.url);
       expect(fs.existsSync(url)).toBe(true);
+      expect(fs.existsSync(new URL(`../public/textures/${file}`, import.meta.url))).toBe(true);
       const bytes = fs.readFileSync(url);
       total += bytes.byteLength;
       expect(bytes[0]).toBe(0x89);

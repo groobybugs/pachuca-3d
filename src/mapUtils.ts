@@ -1,4 +1,4 @@
-import type { Map as MaplibreMap } from 'maplibre-gl';
+import type { Map as MaplibreMap, LngLat, LngLatLike } from 'maplibre-gl';
 import type { Matrix4, Vector3 } from 'three';
 
 /** Radio con el que las capas propias pasan lng/lat a metros locales (Web Mercator). */
@@ -70,6 +70,26 @@ export function throttleIdle(map: MaplibreMap, gapMs = 700): void {
       fire(event, props);
     }, wait);
     return map;
+  };
+}
+
+/**
+ * MapLibre recalcula las teselas visibles en cada consulta de altura, y al cargar se hacen miles: era casi la
+ * mitad del trabajo del procesador. Solo sirve para elegir el zoom del relieve, así que se guarda por cámara.
+ */
+export function cacheTerrainZoom(map: MaplibreMap, toLngLat: (value: LngLatLike) => LngLat): void {
+  let zoom: number | null = null;
+  const forget = (): void => { zoom = null; };
+  for (const event of ['move', 'resize', 'terrain', 'sourcedata'] as const) map.on(event, forget);
+  map.queryTerrainElevation = (lngLat) => {
+    const terrain = map.terrain;
+    if (!terrain) return null;
+    if (zoom === null) {
+      const { minzoom, maxzoom } = terrain.tileManager;
+      const options = { minzoom, maxzoom, tileSize: 512, terrain };
+      zoom = map.coveringTiles(options).reduce((max, tile) => Math.max(max, Math.min(tile.canonical.z, maxzoom)), 0);
+    }
+    return terrain.getElevationForLngLatZoom(toLngLat(lngLat), zoom);
   };
 }
 

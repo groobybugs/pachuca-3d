@@ -9,9 +9,9 @@ y de los 127 árboles levantados en `public/data/plaza.geojson`.
 
 - `public/data/verde.geojson` — polígonos de áreas verdes (`FeatureCollection`, ODbL 1.0).
 - `public/data/arboles.json` — lista compacta `[lng, lat, crown_m, source]` para la capa 3D.
-- `public/textures/wood.png`, `public/textures/pitch.png`, `public/textures/scrub.png` —
+- `pipeline/textures/wood.png`, `pipeline/textures/pitch.png`, `pipeline/textures/scrub.png` —
   texturas originales 256×256 px sin costuras, dibujadas con Pillow + ruido periódico.
-  `public/textures/grass.png` ya existía y solo se lee para el patrón de pasto/jardín.
+  `pipeline/textures/grass.png` ya existía y solo se lee para el patrón de pasto/jardín.
 - `pipeline/build_green.py` — generador reproducible (`python3 -B pipeline/build_green.py`).
 - `src/green.ts` — `installGreen(map)` idempotente (source `green-environment`, imágenes y capas).
 - `tests/green.test.ts` — pruebas de validez, conteos, exclusiones de árboles y orden de capas.

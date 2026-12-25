@@ -570,7 +570,7 @@ describe('src/green.ts · capas, texturas y orden', () => {
       }
       expect(fetchCalls).toHaveLength(4); // solo 4 texturas; sin fetch de GeoJSON
       for (const call of fetchCalls) {
-        expect(['textures/grass.png', 'textures/wood.png', 'textures/scrub.png', 'textures/pitch.png']).toContain(call.url);
+        expect(['textures/grass.webp', 'textures/wood.webp', 'textures/scrub.webp', 'textures/pitch.webp']).toContain(call.url);
         expect(call.url.startsWith('http')).toBe(false);
         expect(call.url.startsWith('/')).toBe(false);
         expect(call.init === undefined || (call.init as { cache?: string }).cache !== 'force-cache').toBe(true);
@@ -598,7 +598,7 @@ describe('src/green.ts · capas, texturas y orden', () => {
   it('texturas nuevas originales de 256x256 px (wood, pitch, scrub) y grass existente intacta', () => {
     const pngSig = [137, 80, 78, 71, 13, 10, 26, 10];
     for (const name of ['grass.png', 'wood.png', 'pitch.png', 'scrub.png']) {
-      const bytes = fs.readFileSync(new URL(`../public/textures/${name}`, import.meta.url));
+      const bytes = fs.readFileSync(new URL(`../pipeline/textures/${name}`, import.meta.url));
       for (let i = 0; i < pngSig.length; i++) expect(bytes[i]).toBe(pngSig[i]);
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       expect(view.getUint32(16)).toBe(256);

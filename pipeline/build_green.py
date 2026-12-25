@@ -5,12 +5,12 @@ Inputs (offline, no network):
   - pipeline/source/osm_verde.json: Overpass extract (ODbL, OpenStreetMap contributors)
   - public/data/city.pmtiles: parks/buildings/roads (for overlap + exclusion)
   - public/data/plaza.geojson: surveyed plaza trees (2 m exclusion)
-  - public/textures/grass.png: existing grass texture (read only)
+  - pipeline/textures/grass.png: existing grass texture (read only)
 
 Outputs:
   - pipeline/data/verde.geojson
   - public/data/arboles.json  (compact [lng, lat, crown_m, source] list)
-  - public/textures/wood.png, pitch.png, scrub.png (original 256 px seamless)
+  - pipeline/textures/wood.png, pitch.png, scrub.png (original 256 px seamless)
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ PMTILES_PATH = ROOT / "public" / "data" / "city.pmtiles"
 PLAZA_PATH = ROOT / "public" / "data" / "plaza.geojson"
 OUT_GEOJSON = ROOT / "pipeline" / "data" / "verde.geojson"
 OUT_TREES = ROOT / "public" / "data" / "arboles.json"
-TEX_DIR = ROOT / "public" / "textures"
+TEX_DIR = ROOT / "pipeline" / "textures"
 
 BBOX = (-98.795, 20.05, -98.71, 20.155)
 LON0 = -98.7525

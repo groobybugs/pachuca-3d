@@ -8,7 +8,7 @@ Inputs (offline, no network):
 Outputs:
   - pipeline/data/suelos.geojson: Polygon features (kind = parking, square, playground, water, pool, track)
     plus representative LineStrings (kind = stall) and track lane dividers (kind = track_lane).
-  - public/textures/ground_asphalt.png, ground_paving.png, ground_rubber.png (original 256 px seamless)
+  - pipeline/textures/ground_asphalt.png, ground_paving.png, ground_rubber.png (original 256 px seamless)
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OSM_PATH = ROOT / "pipeline" / "source" / "osm_lugares.json"
 PMTILES_PATH = ROOT / "public" / "data" / "city.pmtiles"
 OUT_GEOJSON = ROOT / "pipeline" / "data" / "suelos.geojson"
-TEX_DIR = ROOT / "public" / "textures"
+TEX_DIR = ROOT / "pipeline" / "textures"
 
 LON0 = -98.7525
 LAT0 = 20.1175

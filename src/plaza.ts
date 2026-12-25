@@ -300,15 +300,28 @@ export function installPlazaEnvironment(
   const existing = (map as unknown as Record<string, unknown>)[INSTALL_FLAG] as Promise<void> | undefined;
   if (existing) return existing;
 
-  const grassUrl = options.grassTextureUrl ?? options.paverTextureUrl.replace(/cantera_pavers\.png$/, 'grass.png');
+  const grassUrl = options.grassTextureUrl ?? options.paverTextureUrl.replace(/cantera_pavers\.webp$/, 'grass.webp');
 
   const promise = (async () => {
-    const [geojson, paverDrawable, grassDrawable, ...treeDrawables] = await Promise.all([
+    const [geojson, paverDrawable, grassDrawable] = await Promise.all([
       sharedJson(options.geojsonUrl) as Promise<{ type: 'FeatureCollection'; features: unknown[] }>,
       loadDrawable(options.paverTextureUrl),
       loadDrawable(grassUrl),
-      ...options.treeTextureUrls.slice(0, 4).map(loadDrawable),
     ]);
+
+    // Las copas planas solo se ven en 2D; se bajan la primera vez que el mapa las pide.
+    let treeDrawables: Promise<void> | null = null;
+    const loadTreeImages = () => {
+      treeDrawables ??= Promise.all(options.treeTextureUrls.slice(0, 4).map(loadDrawable))
+        .then((drawables) => drawables.forEach((img, i) => {
+          const id = TREE_CANOPY_IMAGE_IDS[i];
+          if (!map.hasImage(id)) map.addImage(id, img as Parameters<maplibregl.Map['addImage']>[1], { pixelRatio: 1 });
+        }))
+        .catch((err) => {
+          treeDrawables = null;
+          console.warn('Copas de árbol 2D no disponibles', err);
+        });
+    };
 
     const ensureImages = () => {
       if (!map.hasImage(PAVER_IMAGE)) {
@@ -321,12 +334,6 @@ export function installPlazaEnvironment(
           pixelRatio: GRASS_TEXTURE_PIXEL_RATIO,
         });
       }
-      treeDrawables.forEach((img, i) => {
-        const id = TREE_CANOPY_IMAGE_IDS[i];
-        if (id && !map.hasImage(id)) {
-          map.addImage(id, img as Parameters<maplibregl.Map['addImage']>[1], { pixelRatio: 1 });
-        }
-      });
     };
 
     if (!map.getSource(PLAZA_SOURCE)) {
@@ -346,9 +353,8 @@ export function installPlazaEnvironment(
       mapState[IMAGE_GUARD_FLAG] = true;
       map.on('styleimagemissing', (ev: { id: string }) => {
         try {
-          if (ev.id === PAVER_IMAGE || ev.id === GRASS_IMAGE || (TREE_CANOPY_IMAGE_IDS as readonly string[]).includes(ev.id)) {
-            ensureImages();
-          }
+          if (ev.id === PAVER_IMAGE || ev.id === GRASS_IMAGE) ensureImages();
+          else if ((TREE_CANOPY_IMAGE_IDS as readonly string[]).includes(ev.id)) loadTreeImages();
         } catch {
           // Estilo en transición: no interrumpir render.
         }

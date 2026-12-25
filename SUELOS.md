@@ -7,7 +7,7 @@ Superficies de suelo urbano construidas **offline** a partir de OpenStreetMap, c
 - `pipeline/build_ground.py`: pipeline offline y generador Pillow de texturas.
 - `public/data/suelos.geojson`: FeatureCollection final (~144.3 KB gzip; límite < 150 KB).
 - `src/ground.ts`: exporta `installGround(map)`, `ensureGroundLayerOrder(map)`, `groundLayerDefinitions()` y constantes `GROUND_*`.
-- `public/textures/ground_asphalt.png`, `ground_paving.png`, `ground_rubber.png`: texturas originales sin costuras (seamless) de **256×256 px RGB** hechas con **Pillow** (`ground_asphalt`: grano asfáltico con ruido periódico FFT; `ground_paving`: losas cálidas de piedra 16×8 texels escalonadas con rejilla periódica; `ground_rubber`: caucho terracota suave con motas/puntos de colores dibujados con envoltura de bordes ±256 px).
+- `pipeline/textures/ground_asphalt.png`, `ground_paving.png`, `ground_rubber.png`: texturas originales sin costuras (seamless) de **256×256 px RGB** hechas con **Pillow** (`ground_asphalt`: grano asfáltico con ruido periódico FFT; `ground_paving`: losas cálidas de piedra 16×8 texels escalonadas con rejilla periódica; `ground_rubber`: caucho terracota suave con motas/puntos de colores dibujados con envoltura de bordes ±256 px).
 - `tests/ground.test.ts`: pruebas de geometría válida, conteos por kind contra OSM, stalls dentro de lotes y fuera de edificios de `city.pmtiles`, orden de capas en el estilo real y `installGround` idempotente.
 
 ## Fuente y licencia (datos reales, sin red)

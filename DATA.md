@@ -7,7 +7,7 @@ Real, verified open geospatial data for a standalone local 3D pilot of Pachuca d
 This directory is a **self-contained project root**. It may live as `pachuca/` inside a parent repository or be renamed/copied to **`pachuca-3d/`** and used on its own. All shell and Python entry points resolve paths from their own script location, never assuming parent files:
 
 - `public/data/city.pmtiles` and `public/data/info.json`
-- `public/data/dem/{z}/{x}/{y}` (Terrarium raster DEM, lossless WebP at 1/16 m precision)
+- `public/data/dem/{z}/{x}/{y}` (Terrarium raster DEM, lossless WebP, height step 0.25 m at z13, 0.5 m at z12, 1 m at z10 and z11)
 - `pipeline/` (reproducible pipeline scripts, `starter/` config, stats reports, local `.cache/`)
 - `DATA.md` (this file)
 
@@ -115,7 +115,7 @@ Exact contract keys (verified programmatically):
 ```
 
 ### `public/data/dem/{z}/{x}/{y}.webp`
-- Local **Terrarium** raster-DEM tiles: `z10`–`z13` (`info.json` -> `"dem": {"minzoom": 10, "maxzoom": 13}`), standard XYZ numbering (`y=0` at north), `256x256` lossless WebP rounded to 1/16 m, **78 tiles** (3.1 MiB total).
+- Local **Terrarium** raster-DEM tiles: `z10`–`z13` (`info.json` -> `"dem": {"minzoom": 10, "maxzoom": 13}`), standard XYZ numbering (`y=0` at north), `256x256` lossless WebP with a height step of 0.25 to 1 m by zoom, **78 tiles** (1.8 MiB total).
 - Encoding formula: `elevation_m = R * 256 + G + B / 256 - 32768`.
 - Padding: covers all tiles intersecting the pilot bbox **plus 1 extra ring of tiles** on every side at each zoom.
 - Source: Copernicus DEM GLO-30 Cloud Optimized GeoTIFF `Copernicus_DSM_COG_10_N20_00_W099_00_DEM.tif` (`https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N20_00_W099_00_DEM/Copernicus_DSM_COG_10_N20_00_W099_00_DEM.tif`), reprojected from EPSG:4326 to EPSG:3857 with bilinear resampling via `rasterio`.

@@ -6,8 +6,8 @@ Presupuestos comprobados por `scripts/size-report.mjs`: **JS inicial <= 330 KiB 
 
 | Medición | Valor | Presupuesto |
 |---|---:|---:|
-| JS inicial gzip | 326.3 KiB | 330 KiB |
-| Datos de primera vista gzip (52 activos) | 1182.8 KiB | 1228.8 KiB |
+| JS inicial gzip | 326.6 KiB | 330 KiB |
+| Datos de primera vista gzip (52 activos) | 1022.5 KiB | 1228.8 KiB |
 | GLB más pesado (`estadio-hidalgo/lod1.glb`) | 246.5 KiB | 250 KiB |
 
 ## Antes y después
@@ -76,17 +76,36 @@ node scripts/size-report.mjs /tmp/size-dist
 
 | Medición | Valor | Presupuesto |
 |---|---:|---:|
-| JS inicial gzip | 323.2 KiB | 330 KiB |
-| Datos de primera vista gzip | 1187.9 KiB | 1228.8 KiB |
+| JS inicial gzip | 326.6 KiB | 330 KiB |
+| Datos de primera vista gzip | 1022.5 KiB | 1228.8 KiB |
 | GLB más pesado (`estadio-hidalgo/lod1`) | 246.5 KiB | 250 KiB |
 
 - **Carga diferida**: bloques de ciudad y capas adicionales (canchas, partidos, mobiliario, parques, vuelos) entran con `import()` después del mapa.
 - **Verde y suelos** en `superficies.pmtiles`: se baja solo lo visible.
-- **Relieve** en WebP sin pérdida a 1/16 m: de 6.5 a 3.4 MB.
-- **Texturas de suelo** en paleta reducida (`pipeline/compress_textures.py`).
+- **Relieve** en WebP sin pérdida con escalón de 0.25 a 1 m según el zoom: de 6.5 a 1.9 MB.
+- **Texturas** en WebP (`pipeline/compress_textures.py`): de 241 a 76 KB. Los PNG originales quedan en `pipeline/textures/`.
 - **Reposo**: con Vida apagada y cámara quieta, 0 cuadros por segundo. Las cotas que faltan se piden otra vez al llegar relieve (evento `terrain`), no en cada `idle`.
 - **JSON compartidos** (`sharedJson` en `src/data.ts`): cada archivo se pide y se interpreta una sola vez.
 - **Animación** a unos 30 cuadros por segundo con un solo temporizador compartido (`requestAnimationRepaint`), y solo si algo animado está a la vista.
+
+## Primera visita (2026-12-25)
+
+Pantalla de celular, procesador frenado 4 veces y red simulada con HTTP/2. Mediana de 3 corridas alternadas, antes y después:
+
+| Medición | 4G normal (9 Mbps, 85 ms) | 4G lento (1.6 Mbps, 150 ms) |
+|---|---:|---:|
+| Centro con fachadas | 2.9 a 2.3 s | 8.2 a 6.1 s |
+| Todos los bloques a la vista con fachadas | 19.3 a 4.0 s | 27.7 a 9.5 s |
+| Datos bajados | 2708 a 1865 KB | 2825 a 1892 KB |
+
+Qué lo logró:
+
+- **Lecturas en paralelo** (`src/archive.ts`): Chrome atiende en fila los rangos de una misma URL. Con una dirección por pedazo, 16 lecturas bajaron de 700 a 160 ms en el sitio público, y el mapa y el trabajador comparten la copia guardada.
+- **Un vecino en vez de dos** al fusionar edificios entre teselas: resultado idéntico en las 347 teselas de z16.
+- **Altura del suelo** (`cacheTerrainZoom`): MapLibre recalculaba las teselas visibles en cada consulta y eso era el 45 % del procesador al cargar. Diferencia contra el original: 0 en 2400 puntos.
+- **Asentado de edificios** con más trabajo por cuadro cuando la cámara está quieta.
+- **Three.js** solo con las piezas que se usan (`src/threeLite.ts`): de 689 a 532 KB.
+- **Centro pedido al arrancar**, en paralelo con el mapa. Los hitos a más de 2.5 km y las copas planas de 2D se bajan cuando hacen falta.
 
 ## Alineación de las capas propias
 

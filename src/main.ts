@@ -8,6 +8,7 @@ import {
   PARKS_FLAT_COLOR,
   STREET_COLORS,
 } from './style';
+import { loadDistrictParts } from './district';
 import { createAtlasDetailEvent, installPlazaEnvironment, setTreeSymbolsVisible } from './plaza';
 import { createAtlasLifeEvent, defaultLifeEnabled, installCrosswalks } from './streets';
 import { PLACE_CATEGORY_LABELS, type PlaceCategory } from './places';
@@ -493,6 +494,7 @@ if (reducedMotionQuery && typeof reducedMotionQuery.addEventListener === 'functi
 // Aviso inicial para el distrito 3D (también se reemite en `load` por si monta después).
 window.dispatchEvent(createAtlasDetailEvent(true));
 
+void loadDistrictParts().catch(() => undefined);
 AtlasController.create(mapEl, {
   onStatus: (s) => {
     sync3dButton(s.is3d);
@@ -549,9 +551,9 @@ AtlasController.create(mapEl, {
   const mountEnvironment = () => {
     void installPlazaEnvironment(map, {
       geojsonUrl: 'data/plaza.geojson',
-      paverTextureUrl: resolveLocalUrl('textures/cantera_pavers.png'),
-      grassTextureUrl: resolveLocalUrl('textures/grass.png'),
-      treeTextureUrls: [0, 1, 2, 3].map((i) => resolveLocalUrl(`textures/tree_canopy_${i}.png`)),
+      paverTextureUrl: resolveLocalUrl('textures/cantera_pavers.webp'),
+      grassTextureUrl: resolveLocalUrl('textures/grass.webp'),
+      treeTextureUrls: [0, 1, 2, 3].map((i) => resolveLocalUrl(`textures/tree_canopy_${i}.webp`)),
     }).then(() => {
       // Tras montar (o reutilizar) capas, sincronizar modo: ocultas en 3D, visibles en 2D.
       setTreeSymbolsVisible(map, !is3dView);
