@@ -107,6 +107,8 @@ const firstView = [...entries.keys()].filter((rel) => {
   if (rel.endsWith('/lod1.glb') || rel === 'lod1.glb') return false;
   if (rel.endsWith('.pmtiles')) return false;
   if (rel.startsWith('data/dem/')) return false;
+  // El tráfico va por zonas: la vista inicial pide el índice y la zona del centro (tests/traffic.test.ts).
+  if (rel.startsWith('data/vida/') && !/\/(zonas|0_0)\.json$/.test(rel)) return false;
   // El navegador solo baja los subconjuntos de fuente con unicode-range en uso (español = latin).
   if (/-(cyrillic|greek|vietnamese|latin-ext)(-ext)?-.*\.woff2$/.test(rel)) return false;
   return true;
@@ -156,7 +158,7 @@ if (!glbs.length) {
     check(`GLB ${rel}`, entries.get(rel).raw, BUDGET_GLB);
   }
 }
-check(`first-view data gzip (${firstView.length} assets; excludes lod1 GLBs, lazy JS, city.pmtiles, optional DEM tiles)`,
+check(`first-view data gzip (${firstView.length} assets; excludes lod1 GLBs, lazy JS, city.pmtiles, optional DEM tiles, other traffic zones)`,
   gz(firstView), BUDGET_FIRST_VIEW);
 console.log(`info first-view raw=${raw(firstView)} gzip=${gz(firstView)} assets=${firstView.length}`);
 console.log(`info eager-preload-of-lazy=${eagerPreloadOfLazy.length}`);

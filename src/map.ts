@@ -15,7 +15,7 @@ import {
   toHeightSource,
 } from './data';
 import { Landmarks3DLayer } from './models3d';
-import { DISTRICT_LAYER_ID, District3DLayer, FilterDebouncer, collectHiddenBuildingIds, composeBuildings3dFilter } from './district';
+import { DISTRICT_LAYER_ID, District3DLayer, collectHiddenBuildingIds } from './district';
 import type { CityChunksLayer } from './cityChunks';
 import {
   CITY_SOURCE,
@@ -25,9 +25,9 @@ import {
   cityLayerDefinitions,
   landmarksGeoJSON,
 } from './style';
-import { setFarFacadesMode, syncRoofFilter } from './farFacades';
+import { setFarFacadesMode } from './farFacades';
 import { installGreen } from './green';
-import { cacheTerrainZoom, throttleIdle } from './mapUtils';
+import { cacheTerrainCoords, cacheTerrainZoom, throttleIdle } from './mapUtils';
 import { Vegetation3DLayer } from './vegetation';
 import { buildDemSource, probeDem, registerAtlasProtocols } from './terrain';
 import type { AtlasStatus, CityInfo, HeightSource, Landmark } from './types';
@@ -110,14 +110,9 @@ export class AtlasController {
   private extras: typeof import('./extras') | null = null;
   private vegetationLayer: Vegetation3DLayer | null = null;
   private detailEnabled = true;
-  private lastFilterIds: readonly number[] | null = null;
-  private lastFilterChunkIds: readonly number[] | null = null;
-  private lastFilterClock = false;
-  private lastFilterApplied = false;
-  private queuedFilterIds: readonly number[] | null = null;
-  private queuedFilterChunkIds: readonly number[] | null = null;
-  private queuedFilterClock = false;
-  private filterDebouncer: FilterDebouncer;
+  private covered: { ids: readonly number[]; chunkIds: readonly number[]; hideClock: boolean; all: ReadonlySet<number> } = {
+    ids: EMPTY_DISTRICT_IDS, chunkIds: EMPTY_DISTRICT_IDS, hideClock: false, all: new Set(),
+  };
   private selectedId: string | null = null;
   private selectedFeatureIdx: number | null = null;
   private clockBuildingHidden = false;
@@ -172,7 +167,6 @@ export class AtlasController {
     });
     const isSmall = Math.min(window.innerWidth, window.innerHeight) < 768;
     this.map.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmall ? 1.5 : 2));
-    this.filterDebouncer = new FilterDebouncer(() => this.applyBuildingsFilterNow(), 110, 28, 260);
     this.setupProtocolsOnce();
 
     const canvas = this.map.getCanvas();
@@ -206,6 +200,7 @@ export class AtlasController {
 
     throttleIdle(this.map);
     cacheTerrainZoom(this.map, (value) => maplibregl.LngLat.convert(value));
+    cacheTerrainCoords(this.map);
     this.map.on('idle', () => {
       // El DEM de destino puede terminar de cargar después del vuelo.
       const ground = this.map.getTerrain() && this.map.queryTerrainElevation(this.map.getCenter());
@@ -248,7 +243,6 @@ export class AtlasController {
     window.addEventListener('atlas-detail', this.onAtlasDetail);
     this.map.on('remove', () => {
       window.removeEventListener('atlas-detail', this.onAtlasDetail);
-      this.filterDebouncer.cancel();
     });
 
     this.cb.onLandmarks(this.items, landmarksResult.ok ? landmarksResult.dropped : 0);
@@ -263,7 +257,7 @@ export class AtlasController {
     this.districtLayer?.setDetailEnabled(enabled);
     this.cityChunksLayer?.setDetailEnabled(enabled);
     if (this.map.getLayer('buildings-roofs')) setFarFacadesMode(this.map, enabled ? 'facades' : 'heights');
-    this.syncBuildingsFilter(!enabled);
+    this.syncCoveredBuildings();
   };
 
   private autoRetryAttempts = 0;
@@ -346,7 +340,7 @@ export class AtlasController {
           this.modelBuildingIds = replaced;
           this.mergedIds = null;
         }
-        this.syncBuildingsFilter();
+        this.syncCoveredBuildings();
         this.emitStatus();
       },
     );
@@ -356,7 +350,7 @@ export class AtlasController {
   private attachDistrictLayer(): void {
     if (!this.districtLayer && !this.map.getLayer(DISTRICT_LAYER_ID)) {
       const layer = new District3DLayer(this.map, maplibregl.MercatorCoordinate, {
-        onStateChange: () => this.syncBuildingsFilter(),
+        onStateChange: () => this.syncCoveredBuildings(),
       });
       layer.setMode3D(this.is3d);
       layer.setDetailEnabled(this.detailEnabled);
@@ -369,7 +363,7 @@ export class AtlasController {
       this.vegetationLayer.setMode3D(this.is3d);
       this.map.addLayer(this.vegetationLayer);
     }
-    this.syncBuildingsFilter(true);
+    this.syncCoveredBuildings();
   }
 
   // Carga diferida: Three.js y la geometría de ciudad no deben retrasar el primer mapa visible.
@@ -381,28 +375,27 @@ export class AtlasController {
       const chunks = new CityChunksLayer(
         this.map,
         maplibregl.MercatorCoordinate,
-        { onHiddenIdsChange: (urgent) => this.syncBuildingsFilter(urgent) },
+        { onHiddenIdsChange: () => this.syncCoveredBuildings() },
         { pmtilesUrl: resolveLocalUrl('data/city.pmtiles'), excludedIds: Object.values(MODEL_BUILDING_IDS).flat() },
       );
       chunks.setMode3D(this.is3d);
       chunks.setDetailEnabled(this.detailEnabled);
       this.map.addLayer(chunks, this.map.getLayer('vegetation-3d') ? 'vegetation-3d' : undefined);
       this.cityChunksLayer = chunks;
-      this.syncBuildingsFilter(true);
+      this.syncCoveredBuildings();
     } catch (err) {
       this.cityChunksRequested = false;
       console.warn('Fachadas de ciudad no disponibles', err);
     }
   }
 
-  // Oculta en PMTiles solo IDs con malla realmente visible y lo compone con Reloj (tabla hash O(1)).
-  // Referencias estables + FilterDebouncer: setFilter recarga teselas y no debe llamarse por frame.
-  private currentFilterSlices(): { ids: readonly number[]; chunkIds: readonly number[]; hideClock: boolean } {
+  // Solo cuentan los edificios con malla realmente visible. Referencias estables: sin cambios, no hay trabajo.
+  private coveredSlices(): { ids: readonly number[]; chunkIds: readonly number[]; hideClock: boolean } {
     const st = this.districtLayer?.getRenderState();
     const useDistrict = Boolean(st?.drawn && st.active && this.detailEnabled && this.is3d);
     let ids: readonly number[] = useDistrict && st ? st.coveredIds : EMPTY_DISTRICT_IDS;
     if (this.modelBuildingIds.length > 0) {
-      // Referencia estable por base: el filtro solo se reaplica si cambia de verdad.
+      // Referencia estable por base: solo se vuelve a comparar si cambia de verdad.
       if (this.mergedIds?.base !== ids) this.mergedIds = { base: ids, ids: [...ids, ...this.modelBuildingIds] };
       ids = this.mergedIds!.ids;
     }
@@ -411,34 +404,17 @@ export class AtlasController {
     return { ids, chunkIds, hideClock: this.clockBuildingHidden };
   }
 
-  private syncBuildingsFilter(urgent = false): void {
+  /** Marca los edificios planos cubiertos por una malla; el cambio se ve en el mismo cuadro. */
+  private syncCoveredBuildings(): void {
     if (!this.map.getLayer('buildings-3d')) return;
-    const { ids, chunkIds, hideClock } = this.currentFilterSlices();
-    if (this.queuedFilterIds === ids && this.queuedFilterChunkIds === chunkIds && this.queuedFilterClock === hideClock) return;
-    const restoring =
-      (this.lastFilterIds !== null && ids.length < this.lastFilterIds.length) ||
-      (this.lastFilterChunkIds !== null && chunkIds.length < this.lastFilterChunkIds.length);
-    this.queuedFilterIds = ids;
-    this.queuedFilterChunkIds = chunkIds;
-    this.queuedFilterClock = hideClock;
-    this.filterDebouncer.schedule(urgent || restoring || !this.detailEnabled || !this.is3d);
-  }
-
-  private applyBuildingsFilterNow(): void {
-    if (!this.map.getLayer('buildings-3d')) return;
-    const { ids, chunkIds, hideClock } = this.currentFilterSlices();
-    this.queuedFilterIds = ids;
-    this.queuedFilterChunkIds = chunkIds;
-    this.queuedFilterClock = hideClock;
-    if (this.lastFilterApplied && this.lastFilterIds === ids && this.lastFilterChunkIds === chunkIds && this.lastFilterClock === hideClock) return;
-    const filter = composeBuildings3dFilter(ids, hideClock, chunkIds);
-    this.map.setFilter('buildings-3d', filter as unknown as Parameters<maplibregl.Map['setFilter']>[1]);
-    if (this.map.getLayer('buildings-roofs')) syncRoofFilter(this.map);
-    this.lastFilterApplied = true;
-    this.lastFilterIds = ids;
-    this.lastFilterChunkIds = chunkIds;
-    this.lastFilterClock = hideClock;
-    this.cityChunksLayer?.notifyFilterApplied(collectHiddenBuildingIds(ids, hideClock, chunkIds));
+    const { ids, chunkIds, hideClock } = this.coveredSlices();
+    const last = this.covered;
+    if (last.ids === ids && last.chunkIds === chunkIds && last.hideClock === hideClock) return;
+    const all = new Set(collectHiddenBuildingIds(ids, hideClock, chunkIds));
+    const building = (id: number) => ({ source: CITY_SOURCE, sourceLayer: 'buildings', id });
+    for (const id of last.all) if (!all.has(id)) this.map.removeFeatureState(building(id));
+    for (const id of all) if (!last.all.has(id)) this.map.setFeatureState(building(id), { covered: true });
+    this.covered = { ids, chunkIds, hideClock, all };
   }
 
   async loadCityTiles(): Promise<void> {
@@ -478,10 +454,7 @@ export class AtlasController {
     this.status.tiles = { state: 'ready' };
     this.emitStatus();
     this.modelsLayer?.handleMapMove();
-    this.lastFilterApplied = false;
-    this.queuedFilterIds = null;
-    this.queuedFilterChunkIds = null;
-    this.syncBuildingsFilter(true);
+    this.syncCoveredBuildings();
     void installGreen(this.map)
       .catch((err) => console.warn('Áreas verdes no disponibles', err))
       .then(() => import('./extras'))
@@ -492,7 +465,6 @@ export class AtlasController {
       .then(() => {
         if (!this.map.getLayer('buildings-3d')) return;
         setFarFacadesMode(this.map, this.detailEnabled ? 'facades' : 'heights');
-        syncRoofFilter(this.map);
       });
   }
 
@@ -585,7 +557,7 @@ export class AtlasController {
       essential: true,
     });
     this.status.is3d = this.is3d;
-    this.syncBuildingsFilter(!this.is3d);
+    this.syncCoveredBuildings();
     this.emitStatus();
     return this.is3d;
   }
@@ -659,8 +631,9 @@ export class AtlasController {
     }
     if (this.map.getLayer('buildings-3d')) {
       const hits = this.map.queryRenderedFeatures(e.point, { layers: ['buildings-3d'] });
-      if (hits.length > 0) {
-        const p = hits[0].properties ?? {};
+      const hit = hits.find((h) => !h.state?.covered);
+      if (hit) {
+        const p = hit.properties ?? {};
         const h = typeof p.h === 'number' && Number.isFinite(p.h) ? p.h : null;
         const src = toHeightSource(p.source);
         this.openBuildingPopup(e.lngLat, h, src);
@@ -724,7 +697,7 @@ export class AtlasController {
     this.districtLayer?.retryIfFailed();
     if (this.cityChunksLayer) this.cityChunksLayer.retryIfFailed();
     else void this.attachCityChunks();
-    this.syncBuildingsFilter(true);
+    this.syncCoveredBuildings();
     await Promise.all([this.loadCityTiles(), this.refreshDem()]);
   }
 }

@@ -9,6 +9,10 @@ export const TRAFFIC_LAYER_ID = 'traffic-3d';
 export const TRAFFIC_MIN_ZOOM = 16.2;
 export const SIM_RADIUS_M = 520;
 export const SIM_DESPAWN_RADIUS_M = 570;
+/** Calles que deben estar cargadas alrededor de la cámara; cubre SIM_DESPAWN_RADIUS_M. */
+export const ZONE_LOAD_RADIUS_M = 600;
+/** Más lejos que esto, una zona ya cargada sale de la simulación. */
+export const ZONE_KEEP_RADIUS_M = 2000;
 export const MAX_VEHICLES = 260;
 export const MAX_PEDESTRIANS = 190;
 export const MAX_BUSES = 18;
@@ -313,6 +317,8 @@ export function localMetersToLngLat(east: number, north: number, origin: [number
 // ---------------------------------------------------------------------------
 
 export interface RoadPolyline {
+  /** Número estable de la calle en toda la ciudad: la reconoce al cambiar de zonas. */
+  id: number;
   cls: string;
   name: string;
   isBus: boolean;
@@ -328,6 +334,38 @@ export interface VidaNetwork {
   classes: string[];
   names: string[];
   roads: RoadPolyline[];
+}
+
+/** `vida/zonas.json`: encabezado común y lista de zonas que existen. */
+export interface VidaZones {
+  origin: [number, number];
+  zoneM: number;
+  zones: string[];
+}
+
+/** `vida/{zx}_{zy}.json`: toda calle que toca la zona; una misma calle puede venir en varias. */
+export interface VidaZone {
+  ids: number[];
+  roads: unknown[];
+}
+
+/** Zonas existentes a menos de `radiusM` de un punto local. La zona 0_0 está centrada en el origen. */
+export function zonesNear(index: VidaZones, east: number, north: number, radiusM: number): string[] {
+  const S = index.zoneM;
+  return index.zones.filter((key) => {
+    const [zx, zy] = key.split('_').map(Number);
+    const dx = Math.max(0, Math.abs(east - zx * S) - S / 2);
+    const dy = Math.max(0, Math.abs(north - zy * S) - S / 2);
+    return dx * dx + dy * dy <= radiusM * radiusM;
+  });
+}
+
+/** Junta zonas en una sola red, con cada calle una vez y en orden estable. */
+export function mergeVidaZones(index: VidaZones, zones: Iterable<VidaZone>): VidaNetwork {
+  const byId = new Map<number, unknown>();
+  for (const zone of zones) zone.ids.forEach((id, i) => byId.set(id, zone.roads[i]));
+  const ids = [...byId.keys()].sort((a, b) => a - b);
+  return parseVidaData({ ...index, ids, roads: ids.map((id) => byId.get(id)) });
 }
 
 export function decodeRoadDeltaCoords(flat: readonly number[], unit: number): { xs: Float64Array; ys: Float64Array } {
@@ -351,10 +389,10 @@ export function decodeRoadDeltaCoords(flat: readonly number[], unit: number): { 
 }
 
 export function parseVidaData(raw: unknown): VidaNetwork {
-  if (!raw || typeof raw !== 'object') throw new Error('vida.json inválido');
+  if (!raw || typeof raw !== 'object') throw new Error('datos de vida inválidos');
   const r = raw as Record<string, unknown>;
   const originRaw = r.origin as number[] | undefined;
-  if (!Array.isArray(originRaw) || originRaw.length < 2) throw new Error('vida.json sin origin');
+  if (!Array.isArray(originRaw) || originRaw.length < 2) throw new Error('datos de vida sin origin');
   const origin: [number, number] = [Number(originRaw[0]), Number(originRaw[1])];
   const unit = typeof r.unit === 'number' && r.unit > 0 ? r.unit : 0.1;
   const classes = Array.isArray(r.classes) ? (r.classes as string[]).map(String) : [];
@@ -362,8 +400,9 @@ export function parseVidaData(raw: unknown): VidaNetwork {
   // Never expose non-bus names even if malformed input sneaks them in.
   const names = namesRaw.map((n) => (isBusCorridorName(n) ? n : ''));
   const roadsRaw = Array.isArray(r.roads) ? r.roads : [];
+  const ids = Array.isArray(r.ids) ? (r.ids as number[]) : null;
   const roads: RoadPolyline[] = [];
-  for (const item of roadsRaw) {
+  for (const [k, item] of roadsRaw.entries()) {
     if (!Array.isArray(item) || item.length < 3) continue;
     const ci = Number(item[0]);
     const ni = Number(item[1]);
@@ -375,7 +414,7 @@ export function parseVidaData(raw: unknown): VidaNetwork {
     const name = Number.isInteger(ni) && ni >= 0 && ni < names.length ? names[ni] : '';
     const busName = isBusCorridorName(name) ? name : '';
     const widthM = Number(item[3]) > 0 ? Number(item[3]) / 10 : undefined;
-    roads.push({ cls, name: busName, isBus: isBusCorridorName(busName), xs, ys, widthM });
+    roads.push({ id: ids ? ids[k] : k, cls, name: busName, isBus: isBusCorridorName(busName), xs, ys, widthM });
   }
   return {
     origin,
@@ -788,6 +827,8 @@ export interface PedestrianPolygon {
 }
 
 export interface FootpathPath {
+  /** Clave estable (calle y lado, o paso de plaza): la reconoce al cambiar de zonas. */
+  key: number;
   xs: Float64Array;
   ys: Float64Array;
   cum: Float64Array;
@@ -821,7 +862,7 @@ export function parsePedestrianAreas(rawPlaza: unknown, network: VidaNetwork, se
   const polygons: PedestrianPolygon[] = [];
   const footpaths: FootpathPath[] = [];
 
-  const pushLocalFootpath = (inX: ArrayLike<number>, inY: ArrayLike<number>, sidewalk: boolean) => {
+  const pushLocalFootpath = (key: number, inX: ArrayLike<number>, inY: ArrayLike<number>, sidewalk: boolean) => {
     const xs: number[] = [];
     const ys: number[] = [];
     for (let i = 0; i < inX.length; i++) {
@@ -848,7 +889,7 @@ export function parsePedestrianAreas(rawPlaza: unknown, network: VidaNetwork, se
     }
     const length = cum[cum.length - 1];
     if (length < 8) return;
-    footpaths.push({ xs: Float64Array.from(xs), ys: Float64Array.from(ys), cum, length, minX, maxX, minY, maxY, sidewalk });
+    footpaths.push({ key, xs: Float64Array.from(xs), ys: Float64Array.from(ys), cum, length, minX, maxX, minY, maxY, sidewalk });
   };
 
   const pushFootpath = (coords: Array<ArrayLike<number>>, sidewalk: boolean) => {
@@ -861,7 +902,7 @@ export function parsePedestrianAreas(rawPlaza: unknown, network: VidaNetwork, se
       xs.push(e);
       ys.push(n);
     }
-    pushLocalFootpath(xs, ys, sidewalk);
+    pushLocalFootpath(-1 - footpaths.length, xs, ys, sidewalk);
   };
 
   if (rawPlaza && typeof rawPlaza === 'object') {
@@ -924,7 +965,7 @@ export function parsePedestrianAreas(rawPlaza: unknown, network: VidaNetwork, se
         sx[i] = road.xs[i] + (nx / nl) * walkOffset * side;
         sy[i] = road.ys[i] + (ny / nl) * walkOffset * side;
       }
-      pushLocalFootpath(sx, sy, true);
+      pushLocalFootpath(road.id * 2 + (side > 0 ? 1 : 0), sx, sy, true);
     }
   }
 
@@ -1066,9 +1107,9 @@ export function pairMinCentreGap(aLen: number, bLen: number): number {
 }
 
 export class TrafficSimulation {
-  readonly network: VidaNetwork;
-  readonly lanes: Lane[];
-  readonly pedAreas: PedestrianAreas;
+  network!: VidaNetwork;
+  lanes!: Lane[];
+  pedAreas!: PedestrianAreas;
   readonly vehicles: VehicleState[] = [];
   readonly pedestrians: PedestrianState[] = [];
   readonly maxVehicles: number;
@@ -1091,25 +1132,25 @@ export class TrafficSimulation {
   private camInitialized = false;
 
   // Preallocated scratch buffers — never allocated per frame.
-  private laneMinS: Float32Array;
-  private laneCount: Int32Array;
-  private laneCountStamp: Int32Array;
+  private laneMinS!: Float32Array;
+  private laneCount!: Int32Array;
+  private laneCountStamp!: Int32Array;
   private countStamp = 0;
-  private laneHead: Int32Array;
+  private laneHead!: Int32Array;
   private nextInLane: Int32Array;
   private activeLaneList: Int32Array;
   private laneScratch: Int32Array;
-  private nearLanesBuf: Int32Array;
-  private seenStamp: Int32Array;
+  private nearLanesBuf!: Int32Array;
+  private seenStamp!: Int32Array;
   private stamp = 0;
-  private footpathsNear: Int32Array;
+  private footpathsNear!: Int32Array;
   private footpathsNearCount = 0;
-  private sidewalkPathsNear: Int32Array;
+  private sidewalkPathsNear!: Int32Array;
   private sidewalkPathsNearCount = 0;
-  private nearPolygons: Int32Array;
+  private nearPolygons!: Int32Array;
   private nearPolygonsCount = 0;
-  private busLanesBuf: Int32Array;
-  private nearLaneWeights: Float64Array;
+  private busLanesBuf!: Int32Array;
+  private nearLaneWeights!: Float64Array;
   private desiredBuses = 0;
   private spawnAccum = 0;
   private readonly scratchPt = { x: 0, y: 0, segIndex: 0, segT: 0 };
@@ -1117,7 +1158,7 @@ export class TrafficSimulation {
   private readonly scratchFp = { x: 0, y: 0 };
 
   private readonly laneGrid = new Map<string, number[]>();
-  private readonly spawnableBusLane: Uint8Array;
+  private spawnableBusLane!: Uint8Array;
 
   constructor(
     network: VidaNetwork,
@@ -1125,47 +1166,16 @@ export class TrafficSimulation {
     pedAreas: PedestrianAreas,
     options: TrafficSimulationOptions = {},
   ) {
-    this.network = network;
-    this.lanes = lanes;
-    this.pedAreas = pedAreas;
     this.seed = (options.seed ?? 20261224) >>> 0;
     this.rngState = this.seed;
     this.maxVehicles = Math.min(MAX_VEHICLES, Math.max(0, options.maxVehicles ?? MAX_VEHICLES));
     this.maxPedestrians = Math.min(MAX_PEDESTRIANS, Math.max(0, options.maxPedestrians ?? MAX_PEDESTRIANS));
     this.radiusM = options.radiusM ?? SIM_RADIUS_M;
 
-    const nl = lanes.length;
-    this.laneMinS = new Float32Array(nl);
-    this.laneCount = new Int32Array(nl);
-    this.laneCountStamp = new Int32Array(nl);
-    this.laneHead = new Int32Array(nl);
     this.nextInLane = new Int32Array(this.maxVehicles);
     this.activeLaneList = new Int32Array(this.maxVehicles);
     this.laneScratch = new Int32Array(this.maxVehicles);
-    this.nearLanesBuf = new Int32Array(nl);
-    this.seenStamp = new Int32Array(nl);
-    this.footpathsNear = new Int32Array(pedAreas.footpaths.length);
-    this.sidewalkPathsNear = new Int32Array(pedAreas.footpaths.length);
-    this.nearPolygons = new Int32Array(pedAreas.polygons.length);
-    this.busLanesBuf = new Int32Array(nl);
-    this.nearLaneWeights = new Float64Array(nl);
-    this.spawnableBusLane = new Uint8Array(nl);
-
-    for (const lane of lanes) {
-      const c0x = Math.floor((lane.minX - lane.laneOffset) / GRID_CELL_M);
-      const c1x = Math.floor((lane.maxX + lane.laneOffset) / GRID_CELL_M);
-      const c0y = Math.floor((lane.minY - lane.laneOffset) / GRID_CELL_M);
-      const c1y = Math.floor((lane.maxY + lane.laneOffset) / GRID_CELL_M);
-      for (let cx = c0x; cx <= c1x; cx++) {
-        for (let cy = c0y; cy <= c1y; cy++) {
-          const key = cellKey(cx, cy);
-          const bucket = this.laneGrid.get(key);
-          if (bucket) bucket.push(lane.index);
-          else this.laneGrid.set(key, [lane.index]);
-        }
-      }
-      if (lane.isBus && lane.length >= 26) this.spawnableBusLane[lane.index] = 1;
-    }
+    this.bindNetwork(network, lanes, pedAreas);
 
     for (let i = 0; i < this.maxVehicles; i++) {
       this.vehicles.push({
@@ -1222,6 +1232,72 @@ export class TrafficSimulation {
       if (ped.active) this.pedestrianCount++;
     }
     this.rebuildFootpathsNear(0, 0, this.radiusM + 40);
+  }
+
+  private bindNetwork(network: VidaNetwork, lanes: Lane[], pedAreas: PedestrianAreas): void {
+    this.network = network;
+    this.lanes = lanes;
+    this.pedAreas = pedAreas;
+    const nl = lanes.length;
+    this.laneMinS = new Float32Array(nl);
+    this.laneCount = new Int32Array(nl);
+    this.laneCountStamp = new Int32Array(nl);
+    this.laneHead = new Int32Array(nl);
+    this.nearLanesBuf = new Int32Array(nl);
+    this.seenStamp = new Int32Array(nl);
+    this.footpathsNear = new Int32Array(pedAreas.footpaths.length);
+    this.sidewalkPathsNear = new Int32Array(pedAreas.footpaths.length);
+    this.sidewalkPathsNearCount = 0;
+    this.nearPolygons = new Int32Array(pedAreas.polygons.length);
+    this.nearPolygonsCount = 0;
+    this.busLanesBuf = new Int32Array(nl);
+    this.nearLaneWeights = new Float64Array(nl);
+    this.spawnableBusLane = new Uint8Array(nl);
+
+    this.laneGrid.clear();
+    for (const lane of lanes) {
+      const c0x = Math.floor((lane.minX - lane.laneOffset) / GRID_CELL_M);
+      const c1x = Math.floor((lane.maxX + lane.laneOffset) / GRID_CELL_M);
+      const c0y = Math.floor((lane.minY - lane.laneOffset) / GRID_CELL_M);
+      const c1y = Math.floor((lane.maxY + lane.laneOffset) / GRID_CELL_M);
+      for (let cx = c0x; cx <= c1x; cx++) {
+        for (let cy = c0y; cy <= c1y; cy++) {
+          const key = cellKey(cx, cy);
+          const bucket = this.laneGrid.get(key);
+          if (bucket) bucket.push(lane.index);
+          else this.laneGrid.set(key, [lane.index]);
+        }
+      }
+      if (lane.isBus && lane.length >= 26) this.spawnableBusLane[lane.index] = 1;
+    }
+  }
+
+  /** Cambia las calles cargadas sin mover a nadie: quien va por una calle que sigue presente continúa igual. */
+  setNetwork(network: VidaNetwork, lanes: Lane[], pedAreas: PedestrianAreas): void {
+    const isForward = (lane: Lane): boolean => lane.index < lane.reverseIndex;
+    const forwardLane = new Map<number, number>();
+    for (const lane of lanes) if (isForward(lane)) forwardLane.set(network.roads[lane.roadIndex].id, lane.index);
+    const newLane = this.lanes.map((lane) => {
+      const base = forwardLane.get(this.network.roads[lane.roadIndex].id);
+      if (base === undefined) return -1;
+      const li = isForward(lane) ? base : lanes[base].reverseIndex;
+      lanes[li].absElev.set(lane.absElev);
+      return li;
+    });
+    for (const v of this.vehicles) {
+      if (!v.active) continue;
+      const li = newLane[v.laneIndex];
+      if (li < 0) this.deactivateVehicle(v);
+      else v.laneIndex = li;
+    }
+    const pathByKey = new Map(pedAreas.footpaths.map((fp, i) => [fp.key, i]));
+    for (const p of this.pedestrians) {
+      if (p.kind !== 'path') continue;
+      const pi = pathByKey.get(this.pedAreas.footpaths[p.pathIndex]?.key ?? NaN);
+      if (pi === undefined) p.active = false; // updateCamera lo reubica cerca de la cámara.
+      p.pathIndex = pi ?? 0;
+    }
+    this.bindNetwork(network, lanes, pedAreas);
   }
 
   setPlaying(playing: boolean): void {

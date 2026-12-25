@@ -3,16 +3,23 @@
 
 Stitches tile-clipped pieces that belong to the same OSM way (`id` + `class`), dissolving
 the small tile buffer overlaps without inventing geometry, simplifies to ~0.7 m in local
-ground metres, and writes a compact integer-delta JSON to public/data/vida.json.
+ground metres, and writes compact integer-delta JSON split in square zones to public/data/vida/.
 
 Output schema (consumed by src/trafficMath.ts):
+  zonas.json, read first:
   {
     "origin": [lng, lat],   // local metric origin (Web Mercator ground metres)
     "unit": 0.2,            // metres per integer coordinate unit
     "classes": [str, ...],  // OSM highway class lookup table
     "names": [str, ...],    // ONLY bus corridor names (containing Tuzobús / Tuzobus)
+    "zoneM": 1250,          // side of each zone; zone 0_0 is centred on origin
+    "zones": ["0_0", ...]   // existing files
+  }
+  {zx}_{zy}.json, one per zone, with every road that touches it (a road can be in several):
+  {
+    "ids": [int, ...],      // stable road number, to join zones without repeating roads
     "roads": [
-      [class_index, name_index_or_-1, [x0, y0, dx1, dy1, ...]], ...
+      [class_index, name_index_or_-1, [x0, y0, dx1, dy1, ...], width_dm_if_narrow], ...
     ]
   }
   Coordinates are integers in `unit` metres relative to local metres of `origin`; first point
@@ -37,7 +44,7 @@ from pmtiles.reader import MmapSource, Reader
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PMTILES = PROJECT_ROOT / "public" / "data" / "city.pmtiles"
-DEFAULT_OUT = PROJECT_ROOT / "public" / "data" / "vida.json"
+OUT_DIR = PROJECT_ROOT / "public" / "data" / "vida"
 
 ZOOM = 16
 MVT_EXTENT = 4096
@@ -46,7 +53,10 @@ ORIGIN_LAT = 20.1276
 SIMPLIFY_TOLERANCE_M = 0.85
 UNIT_M = 0.2
 JOIN_ENDS_M = 0.6
-MAX_GZIP_BYTES = 350 * 1024
+MAX_GZIP_BYTES = 400 * 1024
+MAX_ZONE_GZIP_BYTES = 16 * 1024
+# El radio de carga (ZONE_LOAD_RADIUS_M en src/trafficMath.ts) cabe en media zona: la vista inicial baja un solo archivo.
+ZONE_M = 1250
 MIN_PART_LENGTH_M = 6.0
 MAX_SOURCE_DEVIATION_M = 1.25
 # Solo las clases que circulan en la simulación (VEHICLE_CLASSES en src/trafficMath.ts).
@@ -319,6 +329,49 @@ def verify_no_invented_streets(payload, source_tree: STRtree):
     return max_d, p99_d, len(sample_pts), total_length_m
 
 
+def zones_of(flat, unit: float) -> set[tuple[int, int]]:
+    """Zones touched by a polyline: each segment is cut where it crosses a zone border."""
+    zones = set()
+    ax, ay = flat[0] * unit / ZONE_M + 0.5, flat[1] * unit / ZONE_M + 0.5
+    for i in range(2, len(flat), 2):
+        bx, by = ax + flat[i] * unit / ZONE_M, ay + flat[i + 1] * unit / ZONE_M
+        cuts = {0.0, 1.0}
+        for a, b in ((ax, bx), (ay, by)):
+            for border in range(math.ceil(min(a, b)), math.floor(max(a, b)) + 1):
+                if a != b:
+                    cuts.add((border - a) / (b - a))
+        ts = sorted(cuts)
+        for t0, t1 in zip(ts, ts[1:]):
+            t = (t0 + t1) / 2
+            zones.add((math.floor(ax + (bx - ax) * t), math.floor(ay + (by - ay) * t)))
+        ax, ay = bx, by
+    return zones
+
+
+def write_zones(payload) -> dict:
+    """One file per zone plus zonas.json. Returns sizes for the report."""
+    by_zone: dict[tuple[int, int], list[int]] = {}
+    for road_id, road in enumerate(payload["roads"]):
+        for zone in zones_of(road[2], payload["unit"]):
+            by_zone.setdefault(zone, []).append(road_id)
+    names = {zone: f"{zone[0]}_{zone[1]}" for zone in sorted(by_zone)}
+    files = {
+        names[zone]: {"ids": by_zone[zone], "roads": [payload["roads"][i] for i in by_zone[zone]]} for zone in names
+    }
+    header = {k: payload[k] for k in ("origin", "unit", "classes", "names")}
+    files["zonas"] = {**header, "zoneM": ZONE_M, "zones": list(names.values())}
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    for old in OUT_DIR.glob("*.json"):
+        old.unlink()
+    sizes = {}
+    for name, content in files.items():
+        raw = json.dumps(content, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        sizes[name] = len(gzip.compress(raw, compresslevel=9, mtime=0))
+        (OUT_DIR / f"{name}.json").write_bytes(raw)
+    return sizes
+
+
 def main() -> None:
     stitched, stats, _src_union, pre_union = load_stitched_lines(DEFAULT_PMTILES)
     stitched = [item for item in stitched if item[0] in VEHICLE_CLASSES]
@@ -331,13 +384,13 @@ def main() -> None:
     max_d, p99_d, n_sample_pts, total_length_m = verify_no_invented_streets(payload, source_tree)
 
     # Ensure non-bus names are never stored anywhere in payload.
-    raw_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     assert len(bus_names) > 0, "Expected Tuzobús corridors in city.pmtiles"
     for n in bus_names:
         assert is_bus_corridor_name(n)
 
-    gz = gzip.compress(raw_json.encode("utf-8"), compresslevel=9, mtime=0)
-    DEFAULT_OUT.write_bytes(raw_json.encode("utf-8"))
+    sizes = write_zones(payload)
+    total_gz = sum(sizes.values())
+    max_zone_gz = max(sizes.values())
 
     bus_corridor_roads = sum(1 for r in payload["roads"] if r[1] >= 0)
     bus_corridor_length_m = 0.0
@@ -366,13 +419,14 @@ def main() -> None:
         "bus_corridor_names": bus_names,
         "max_deviation_from_source_m": round(max_d, 3),
         "p99_deviation_from_source_m": round(p99_d, 3),
-        "json_bytes": len(raw_json.encode("utf-8")),
-        "gzip_bytes": len(gz),
-        "gzip_budget_bytes": MAX_GZIP_BYTES,
+        "zones": len(sizes) - 1,
+        "first_view_gzip_bytes": sizes["zonas"] + sizes["0_0"],
+        "max_zone_gzip_bytes": max_zone_gz,
+        "total_gzip_bytes": total_gz,
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    if len(gz) > MAX_GZIP_BYTES:
-        raise SystemExit(f"vida.json gzip {len(gz)} exceeds budget {MAX_GZIP_BYTES}")
+    if total_gz > MAX_GZIP_BYTES or max_zone_gz > MAX_ZONE_GZIP_BYTES:
+        raise SystemExit(f"vida/ gzip {total_gz} (max zone {max_zone_gz}) exceeds budget {MAX_GZIP_BYTES} / {MAX_ZONE_GZIP_BYTES}")
 
 
 if __name__ == "__main__":

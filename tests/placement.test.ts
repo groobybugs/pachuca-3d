@@ -1,15 +1,16 @@
 // Nada que se apoye en el suelo puede quedar sobre el asfalto. La revisión completa, con edificios,
-// está en pipeline/check_placement.py; aquí se usa vida.json, cuya geometría está simplificada a 0.85 m.
+// está en pipeline/check_placement.py; aquí se usa vida/, cuya geometría está simplificada a 0.85 m.
 import { describe, expect, it } from 'vitest';
 import { ASPHALT_WIDTH_M } from '../src/streets';
-import { distancePointToPolyline, isVehicleClass, lngLatToLocalMeters, parseVidaData } from '../src/trafficMath';
+import { distancePointToPolyline, isVehicleClass, lngLatToLocalMeters, mergeVidaZones, type VidaZone, type VidaZones } from '../src/trafficMath';
 
 // @ts-expect-error node:fs sin tipos en este proyecto; solo se usa en pruebas
 const fs = (await import('node:fs')) as unknown as { readFileSync: (p: URL) => Uint8Array };
 const load = (name: string): unknown =>
   JSON.parse(new TextDecoder().decode(fs.readFileSync(new URL(`../public/data/${name}`, import.meta.url))));
 
-const network = parseVidaData(load('vida.json'));
+const index = load('vida/zonas.json') as VidaZones;
+const network = mergeVidaZones(index, index.zones.map((key) => load(`vida/${key}.json`) as VidaZone));
 const TOLERANCE_M = 1.1;
 const streets = network.roads
   .filter((r) => isVehicleClass(r.cls))

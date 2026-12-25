@@ -15,7 +15,7 @@ import type {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { resolveLocalUrl, sharedJson } from './data';
+import { sharedJson } from './data';
 import {
   FRAME_INTERVAL_MS,
   MAX_BUSES,
@@ -27,6 +27,8 @@ import {
   TRAFFIC_MIN_ZOOM,
   UNKNOWN_ELEV,
   VEHICLE_TYPES,
+  ZONE_KEEP_RADIUS_M,
+  ZONE_LOAD_RADIUS_M,
   TrafficSimulation,
   buildContactShadowMeshData,
   buildPedestrianBodyMeshData,
@@ -36,12 +38,15 @@ import {
   lngLatToLocalMeters,
   lngLatToLocalMetersInto,
   localMetersToLngLatInto,
+  mergeVidaZones,
   parsePedestrianAreas,
-  parseVidaData,
   shouldAnimateTraffic,
   shouldRenderTraffic,
   writeInstanceMatrix,
+  zonesNear,
   type MeshData,
+  type VidaZone,
+  type VidaZones,
 } from './trafficMath';
 
 export {
@@ -58,33 +63,6 @@ export {
 type ThreeNS = typeof import('three');
 
 const DEFAULT_SEED = 20261224;
-
-let cachedVidaPromise: Promise<unknown> | null = null;
-
-function baseHrefSafe(): string {
-  return typeof document !== 'undefined' && document.baseURI ? document.baseURI : 'http://localhost/';
-}
-
-function fetchJsonCached(relPath: string, cached: Promise<unknown> | null, reset: () => void): Promise<unknown> {
-  if (!cached) {
-    const p = fetch(resolveLocalUrl(relPath, baseHrefSafe()), { cache: 'force-cache' })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status} al leer ${relPath}`);
-        return res.json() as Promise<unknown>;
-      })
-      .catch((err) => {
-        reset();
-        throw err;
-      });
-    return p;
-  }
-  return cached;
-}
-
-function getVidaJson(): Promise<unknown> {
-  if (!cachedVidaPromise) cachedVidaPromise = fetchJsonCached('data/vida.json', null, () => { cachedVidaPromise = null; });
-  return cachedVidaPromise;
-}
 
 function toGeometry(three: ThreeNS, data: MeshData): BufferGeometry {
   const geo = new three.BufferGeometry();
@@ -129,6 +107,10 @@ export class Traffic3DLayer implements CustomLayerInterface {
   private readonly typeCounts = new Int32Array(4);
 
   private sim: TrafficSimulation | null = null;
+  private zoneIndex: VidaZones | null = null;
+  private zones = new Map<string, VidaZone>();
+  private zonesLoading = false;
+  private plazaRaw: unknown = null;
 
   private loadPromise: Promise<void> | null = null;
   private failed = false;
@@ -234,6 +216,7 @@ export class Traffic3DLayer implements CustomLayerInterface {
   handleIdle(): void {
     if (!this.ready || this.disposed || !this.sim) return;
     this.updateActive(false);
+    if (!this.active) return; // En 2D o lejos no se dibuja: pedir un cuadro aquí se repetía sin fin.
     this.refreshVehicleGround();
     if (this.computeCanAnimate()) return; // Animation loop already handles camera recycling.
     if (this.cameraDirty) {
@@ -419,17 +402,15 @@ export class Traffic3DLayer implements CustomLayerInterface {
   private ensureLoaded(): Promise<void> {
     if (this.loadPromise) return this.loadPromise;
     this.loadPromise = (async () => {
-      const [threeMod, vidaRaw, plazaRaw] = await Promise.all([
+      const [threeMod, , plazaRaw] = await Promise.all([
         import('three'),
-        getVidaJson(),
+        this.loadFirstZones(),
         sharedJson('data/plaza.geojson'),
       ]);
       if (this.disposed) return;
 
-      const network = parseVidaData(vidaRaw);
-      this.origin = [network.origin[0], network.origin[1]];
-      const lanes = buildTrafficLanes(network);
-      const pedAreas = parsePedestrianAreas(plazaRaw, network);
+      this.plazaRaw = plazaRaw;
+      const { network, lanes, pedAreas } = this.buildNetwork();
       const sim = new TrafficSimulation(network, lanes, pedAreas, {
         seed: DEFAULT_SEED,
         maxVehicles: MAX_VEHICLES,
@@ -522,7 +503,7 @@ export class Traffic3DLayer implements CustomLayerInterface {
       const center = this.map.getCenter();
       if (center) {
         const [ce, cn] = lngLatToLocalMeters(center.lng, center.lat, this.origin);
-        sim.updateCamera(ce, cn);
+        if (this.ensureZones(ce, cn)) sim.updateCamera(ce, cn);
       }
       this.cameraDirty = false;
       this.refreshElevations(1400, true);
@@ -542,12 +523,53 @@ export class Traffic3DLayer implements CustomLayerInterface {
     return this.loadPromise;
   }
 
+  private async loadFirstZones(): Promise<void> {
+    this.zoneIndex = (await sharedJson('data/vida/zonas.json')) as VidaZones;
+    this.origin = [this.zoneIndex.origin[0], this.zoneIndex.origin[1]];
+    const c = this.map.getCenter();
+    const [east, north] = lngLatToLocalMeters(c.lng, c.lat, this.origin);
+    const keys = zonesNear(this.zoneIndex, east, north, ZONE_LOAD_RADIUS_M);
+    const loaded = await Promise.all(keys.map((key) => sharedJson(`data/vida/${key}.json`)));
+    keys.forEach((key, i) => this.zones.set(key, loaded[i] as VidaZone));
+  }
+
+  private buildNetwork(): Pick<TrafficSimulation, 'network' | 'lanes' | 'pedAreas'> {
+    const network = mergeVidaZones(this.zoneIndex!, this.zones.values());
+    return { network, lanes: buildTrafficLanes(network), pedAreas: parsePedestrianAreas(this.plazaRaw, network) };
+  }
+
+  /** Verdadero si ya están las calles alrededor del punto; si faltan, las pide y avisa al llegar. */
+  private ensureZones(east: number, north: number): boolean {
+    const index = this.zoneIndex!;
+    const missing = zonesNear(index, east, north, ZONE_LOAD_RADIUS_M).filter((key) => !this.zones.has(key));
+    if (missing.length === 0) return true;
+    if (this.zonesLoading) return false;
+    this.zonesLoading = true;
+    void Promise.all(missing.map((key) => sharedJson(`data/vida/${key}.json`).catch((err) => {
+      console.warn('Calles sin tráfico en la zona', key, err);
+      return { ids: [], roads: [] };
+    }))).then((loaded) => {
+      this.zonesLoading = false;
+      if (this.disposed || !this.sim) return;
+      const keep = new Set(zonesNear(index, east, north, ZONE_KEEP_RADIUS_M));
+      for (const key of this.zones.keys()) if (!keep.has(key)) this.zones.delete(key);
+      missing.forEach((key, i) => this.zones.set(key, loaded[i] as VidaZone));
+      const { network, lanes, pedAreas } = this.buildNetwork();
+      this.sim.setNetwork(network, lanes, pedAreas);
+      this.cameraDirty = true;
+      this.map.triggerRepaint();
+    });
+    return false;
+  }
+
   /** Query camera centre and recycle simulated traffic near it; refresh terrain for active lanes. */
   private recycleAtCamera(terrainBudget: number): void {
     if (!this.sim || !this.map.getCenter) return;
     const c = this.map.getCenter();
     if (!c || !Number.isFinite(c.lng) || !Number.isFinite(c.lat)) return;
     lngLatToLocalMetersInto(c.lng, c.lat, this.origin, this.scratchLocal);
+    // Sin las calles de alrededor no se recicla: al llegar, updateCamera ve el salto completo y puebla todo.
+    if (!this.ensureZones(this.scratchLocal.east, this.scratchLocal.north)) return;
     this.sim.updateCamera(this.scratchLocal.east, this.scratchLocal.north);
     this.refreshElevations(terrainBudget, false);
     this.simDirty = true;

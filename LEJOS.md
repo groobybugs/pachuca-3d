@@ -19,8 +19,8 @@ python3 -B pipeline/far_textures.py
 
 - `installFarFacades(map): Promise<void>`: carga las imágenes faltantes, asigna a `buildings-3d` un `fill-extrusion-pattern` con `match` sobre `['%', ['id'], 8]` y crea `buildings-roofs` (`fill-extrusion`, fuente `city`, `source-layer` `buildings`, `minzoom` 14) con base igual a la altura de `buildings-3d`, altura `+ 0.25` m y patrón `['%', ['id'], 4]`. Las azoteas usan solo texturas de techo para que nunca aparezcan ventanas arriba. Es idempotente y deduplica llamadas concurrentes sobre el mismo mapa.
 - `setFarFacadesMode(map, mode)`: con `'heights'` quita el patrón (`undefined`) y oculta `buildings-roofs`; con `'facades'` restaura ambos.
-- `syncRoofFilter(map)`: copia el filtro actual de `buildings-3d` a `buildings-roofs` solo cuando cambia, para que el filtro de edificios cercanos siga siendo el mismo en ambas capas.
+- `unlessCovered(metros)`: expresión de altura para `buildings-3d` y `buildings-roofs`. Un edificio con el estado `covered` se dibuja a 1000 km de altura, detrás de la cámara, así que muro y azotea desaparecen juntos y sin recargar teselas.
 
-## Cableado sugerido para el coordinador
+## Cableado
 
-Tras crear el estilo y `buildings-3d`, llamar `await installFarFacades(map)` y `syncRoofFilter(map)`. Después, cuando cambie el filtro de cercanía en `buildings-3d`, llamar `syncRoofFilter(map)`. Al activar el modo de alturas planas usar `setFarFacadesMode(map, 'heights')` y volver con `'facades'`.
+Tras crear el estilo y `buildings-3d`, llamar `await installFarFacades(map)`. Qué edificios están cubiertos lo decide `syncCoveredBuildings` en `src/map.ts`. Al activar el modo de alturas planas usar `setFarFacadesMode(map, 'heights')` y volver con `'facades'`.

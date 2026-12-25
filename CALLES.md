@@ -31,7 +31,7 @@ El ancho por clase es un valor típico, no una medida: 13 % de las calles reside
 1. Si el ancho de la clase más 0.7 m de banqueta por lado no cabe, mueve el eje hacia el lado libre (3.5 m como máximo).
 2. Si aun así no cabe, guarda en `w` el asfalto que sí cabe (mínimo 1.8 m), con transición gradual.
 
-Resultado: calles que pisan fachadas, de 9.4 % a 0.13 % de la red. Los ejes de OSM se conservan intactos en z12 a z15. Las líneas se guardan 64 unidades (9 m en z16) más allá del borde de cada tesela; con 8, las avenidas que cruzan en diagonal quedaban mordidas en la unión. Coches y peatones usan el mismo ancho (`vida.json`).
+Resultado: calles que pisan fachadas, de 9.4 % a 0.13 % de la red. Los ejes de OSM se conservan intactos en z12 a z15. Las líneas se guardan 64 unidades (9 m en z16) más allá del borde de cada tesela; con 8, las avenidas que cruzan en diagonal quedaban mordidas en la unión. Coches y peatones usan el mismo ancho (`data/vida/`).
 
 Las capas `roads-local*` excluyen además clases no viales presentes en los datos (`platform`, `construction`, `ladder`, `services`).
 

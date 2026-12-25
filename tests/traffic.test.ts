@@ -17,6 +17,7 @@ import {
   TRAFFIC_LAYER_ID,
   TRAFFIC_MIN_ZOOM,
   VEHICLE_TYPES,
+  ZONE_LOAD_RADIUS_M,
   TrafficSimulation,
   buildContactShadowMeshData,
   buildPedestrianBodyMeshData,
@@ -27,6 +28,8 @@ import {
   isBusCorridorName,
   isVehicleClass,
   lngLatToLocalMeters,
+  localMetersToLngLat,
+  mergeVidaZones,
   pairMinCentreGap,
   parsePedestrianAreas,
   parseVidaData,
@@ -35,8 +38,11 @@ import {
   shouldRenderTraffic,
   speedMpsForClass,
   writeInstanceMatrix,
+  zonesNear,
   type MeshData,
   type VidaNetwork,
+  type VidaZone,
+  type VidaZones,
 } from '../src/trafficMath';
 
 // @ts-expect-error módulo nativo Node sin @types/node en tsconfig
@@ -47,13 +53,14 @@ const zlibMod = (await import('node:zlib')) as { gzipSync: (b: Uint8Array) => Ui
 const fsRead = (p: string | URL, encoding: string): string => fsMod.readFileSync(p, encoding) as string;
 const fsBytes = (p: string | URL): Uint8Array => fsMod.readFileSync(p) as Uint8Array;
 
-const vidaPath = new URL('../public/data/vida.json', import.meta.url);
-const vidaRaw = JSON.parse(new TextDecoder().decode(fsBytes(vidaPath))) as {
-  origin: [number, number];
-  unit: number;
-  classes: string[];
-  names: string[];
-  roads: Array<[number, number, number[]]>;
+const vidaBytes = (name: string): Uint8Array => fsBytes(new URL(`../public/data/vida/${name}.json`, import.meta.url));
+const vidaJson = (name: string): unknown => JSON.parse(new TextDecoder().decode(vidaBytes(name)));
+const zoneIndex = vidaJson('zonas') as VidaZones & { unit: number; classes: string[]; names: string[] };
+const zoneData = new Map(zoneIndex.zones.map((key) => [key, vidaJson(key) as VidaZone]));
+const roadById = new Map([...zoneData.values()].flatMap((z) => z.ids.map((id, i) => [id, z.roads[i]] as const)));
+const vidaRaw = {
+  ...zoneIndex,
+  roads: [...roadById].sort((a, b) => a[0] - b[0]).map(([, road]) => road as [number, number, number[]]),
 };
 const plazaRaw = JSON.parse(fsRead(new URL('../public/data/plaza.geojson', import.meta.url), 'utf8')) as {
   features: Array<{ properties: { kind?: string; part?: string }; geometry: { type: string; coordinates: unknown } }>;
@@ -95,12 +102,60 @@ function signedRightLateralOffset(east: number, north: number, lane: { cx: Float
   return lateral;
 }
 
-describe('traffic · vida.json datos reales y presupuesto', () => {
-  it('respeta presupuesto de 350 KB gzip, deltas enteros y solo nombres de corredores Tuzobús', () => {
-    const rawBytes = fsBytes(vidaPath);
-    const gz = zlibMod.gzipSync(rawBytes);
-    expect(gz.length).toBeLessThanOrEqual(350 * 1024);
-    expect(gz.length).toBeLessThanOrEqual(350_000);
+describe('traffic · datos reales por zonas y presupuesto', () => {
+  it('la vista inicial baja una sola zona y ninguna pasa de 16 KB gzip', () => {
+    expect(zonesNear(zoneIndex, 0, 0, ZONE_LOAD_RADIUS_M)).toEqual(['0_0']);
+    for (const key of zoneIndex.zones) expect(zlibMod.gzipSync(vidaBytes(key)).length).toBeLessThanOrEqual(16 * 1024);
+  });
+
+  it('las zonas cercanas traen toda calle a menos de ZONE_LOAD_RADIUS_M, igual que la ciudad completa', () => {
+    expect([...roadById.keys()].sort((a, b) => a - b)).toEqual(vidaRaw.roads.map((_, i) => i));
+    for (const [east, north] of [[0, 0], [610, -640], [-2300, -5100], [3100, 2050]]) {
+      const loaded = new Set(zonesNear(zoneIndex, east, north, ZONE_LOAD_RADIUS_M).flatMap((key) => zoneData.get(key)!.ids));
+      const missing = network.roads.filter(
+        (r) => !loaded.has(r.id) && distancePointToPolyline(east, north, r.xs, r.ys) < ZONE_LOAD_RADIUS_M,
+      );
+      expect(missing).toEqual([]);
+    }
+  });
+
+  it('al cambiar de zonas nadie se mueve y las calles que siguen conservan su altura', () => {
+    const net = (keys: string[]) => {
+      const n = mergeVidaZones(zoneIndex, keys.map((key) => zoneData.get(key)!));
+      return [n, buildTrafficLanes(n), parsePedestrianAreas(plazaRaw, n)] as const;
+    };
+    const sim = new TrafficSimulation(...net(['0_0']), { seed: 7 });
+    sim.updateCamera(0, 0);
+    for (let i = 0; i < 40; i++) sim.step(0.05);
+    sim.lanes.forEach((lane) => lane.absElev.fill(2400 + sim.network.roads[lane.roadIndex].id / 1000));
+    const people = () => sim.pedestrians.filter((p) => p.active).map((p) => [p.id, p.east, p.north]);
+    const cars = () => sim.vehicles.filter((v) => v.active).map((v) => [v.id, v.east, v.north, sim.lanes[v.laneIndex].cls]);
+    const [carsBefore, peopleBefore] = [cars(), people()];
+    expect(carsBefore.length).toBeGreaterThan(50);
+
+    sim.setNetwork(...net(['-1_0', '0_-1', '0_0', '1_0']));
+    expect(cars()).toEqual(carsBefore);
+    expect(people()).toEqual(peopleBefore);
+    for (const v of sim.vehicles) {
+      if (!v.active) continue;
+      const lane = sim.lanes[v.laneIndex];
+      expect(lane.absElev[0]).toBeCloseTo(2400 + sim.network.roads[lane.roadIndex].id / 1000, 2);
+      expect(distancePointToPolyline(v.east, v.north, lane.ox, lane.oy)).toBeLessThan(1.5);
+    }
+    sim.step(0.05);
+    for (const v of sim.vehicles) {
+      const before = carsBefore.find((c) => c[0] === v.id);
+      if (v.active && before) expect(Math.hypot(v.east - Number(before[1]), v.north - Number(before[2]))).toBeLessThan(1.5);
+    }
+
+    // Zonas que ya no están: sus coches y peatones salen de la simulación.
+    sim.setNetwork(...net(zonesNear(zoneIndex, -2300, -5100, ZONE_LOAD_RADIUS_M)));
+    expect(sim.vehicles.filter((v) => v.active).length).toBe(0);
+    const onStreet = sim.pedestrians.filter((p) => p.active && p.kind === 'path' && sim.pedAreas.footpaths[p.pathIndex].key >= 0);
+    expect(onStreet.length).toBe(0);
+  });
+
+  it('deltas enteros y solo nombres de corredores Tuzobús', () => {
 
     expect(Array.isArray(vidaRaw.roads)).toBe(true);
     expect(vidaRaw.roads.length).toBeGreaterThan(5000);
@@ -272,7 +327,7 @@ describe('traffic · carril derecho y grafo de polilíneas', () => {
       unit: 1,
       classes: ['residential'],
       names: [],
-      roads: [{ cls: 'residential', name: '', isBus: false, xs: Float64Array.of(0, 0, 0), ys: Float64Array.of(0, 50, 100) }],
+      roads: [{ id: 0, cls: 'residential', name: '', isBus: false, xs: Float64Array.of(0, 0, 0), ys: Float64Array.of(0, 50, 100) }],
     };
     const dl = buildTrafficLanes(net);
     expect(dl.length).toBe(2);
@@ -962,15 +1017,19 @@ describe('traffic · matrices de instancia y visibilidad/eficiencia de capa', ()
     vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
       ok: true,
       status: 200,
-      json: async () => (String(url).includes('vida.json') ? vidaRaw : plazaRaw),
+      json: async () => {
+        const zone = /vida\/(.+)\.json/.exec(String(url));
+        return zone ? vidaJson(zone[1]) : plazaRaw;
+      },
     })));
 
     try {
       let zoom = 17.5;
+      let center = { lng: -98.7318, lat: 20.1276 };
       const repaint = vi.fn();
       const mockMap = {
         getZoom: () => zoom,
-        getCenter: () => ({ lng: -98.7318, lat: 20.1276 }),
+        getCenter: () => center,
         getTerrain: () => null,
         getCanvas: () => ({}),
         queryTerrainElevation: () => 2400,
@@ -1074,6 +1133,8 @@ describe('traffic · matrices de instancia y visibilidad/eficiencia de capa', ()
       zoom = 16.1;
       layer.handleCameraChange();
       repaint.mockClear();
+      layer.handleIdle(); // En reposo y lejos no pide cuadros.
+      expect(repaint).not.toHaveBeenCalled();
       for (let i = 0; i < 10; i++) expect(layer.tick(now + i * 40)).toBe(false);
       expect(repaint).not.toHaveBeenCalled();
 
@@ -1098,6 +1159,22 @@ describe('traffic · matrices de instancia y visibilidad/eficiencia de capa', ()
       repaint.mockClear();
       for (let i = 0; i < 10; i++) expect(layer.tick(now + i * 40)).toBe(false);
       expect(repaint).not.toHaveBeenCalled();
+      mql.emit(false);
+
+      // Vuelo a otra colonia: pide sus zonas y al llegar la puebla completa.
+      const zones = (layer as unknown as { zones: Map<string, unknown> }).zones;
+      expect([...zones.keys()]).toEqual(['0_0']);
+      const [lng, lat] = localMetersToLngLat(-2300, -5100, network.origin);
+      center = { lng, lat };
+      layer.handleCameraChange();
+      layer.tick(now + 1000);
+      await new Promise((r) => setTimeout(r, 30));
+      layer.tick(now + 2000);
+      expect([...zones.keys()].sort()).toEqual(zonesNear(zoneIndex, -2300, -5100, ZONE_LOAD_RADIUS_M).sort());
+      const sim = (layer as unknown as { sim: TrafficSimulation }).sim;
+      const arrived = sim.vehicles.filter((v) => v.active);
+      expect(arrived.length).toBeGreaterThan(20);
+      for (const v of arrived) expect(Math.hypot(v.east + 2300, v.north + 5100)).toBeLessThan(SIM_DESPAWN_RADIUS_M + 5);
 
       layer.dispose();
     } finally {
@@ -1105,7 +1182,7 @@ describe('traffic · matrices de instancia y visibilidad/eficiencia de capa', ()
     }
   }, 20000);
 
-  it('puntos lngLat locales redondean correctamente con origen de vida.json', () => {
+  it('puntos lngLat locales redondean correctamente con el origen de los datos', () => {
     const [lng, lat] = [-98.7318, 20.1276];
     const [e, n] = lngLatToLocalMeters(lng, lat, network.origin);
     expect(e).toBeCloseTo(0, 6);

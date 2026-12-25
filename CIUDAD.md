@@ -11,16 +11,16 @@ Extiende el acabado 3D de fachadas del Centro (`centro.json`, 644 edificios) al 
 | `buildings-3d` (`city.pmtiles`) | Extrusión base de MapLibre | Siempre disponible como respaldo; solo se ocultan en `match` los IDs cuya malla texturizada ya está visible en pantalla |
 | `vegetation-3d` (`src/vegetation.ts`) | Vegetación existente | Cableado intacto en `map.ts` (se añade después de `city-chunks-3d`) |
 
-Los IDs de `centro.json` nunca se generan en CityChunks, por lo que Centro tiene prioridad absoluta y **ningún ID se dibuja dos veces** entre ambas capas 3D. Fuera del radio del distrito, esos 644 edificios conservan su extrusión plana en `buildings-3d` (el filtro de Centro solo se aplica cuando el distrito está realmente activo).
+Los IDs de `centro.json` nunca se generan en CityChunks, por lo que Centro tiene prioridad absoluta y **ningún ID se dibuja dos veces** entre ambas capas 3D. Fuera del radio del distrito, esos 644 edificios conservan su extrusión plana en `buildings-3d` (Centro solo cubre los suyos cuando el distrito está realmente activo).
 
 ## Archivos propios del streaming
 
 - `src/chunkMath.ts`: matemática pura sin DOM: decodificador MVT propio, proyección Mercator exacta, recorte a cuadrado de tesela, dueño único y fusión entre costuras, selección por distancia, LOD, planificador de presupuesto/LRU y estados de ocultamiento.
 - `src/chunkWorker.ts`: module Web Worker. Descarga con `PMTiles` (`FetchSource` con HTTP Range y `AbortSignal`), decodifica MVT, fusiona geometría pura y transfiere `Float32Array`/`Uint32Array` con `postMessage(msg, transferList)`.
-- `src/cityChunks.ts`: `CityChunksLayer` (`CustomLayerInterface` con `renderingMode: '3d'`), ciclo de vida GPU, subida incremental, terreno DEM incremental, restauración antes de evicción y `hitTest` para popups.
+- `src/cityChunks.ts`: `CityChunksLayer` (`CustomLayerInterface` con `renderingMode: '3d'`), ciclo de vida GPU, subida incremental, terreno DEM incremental, bloques guardados fuera de vista y `hitTest` para popups.
 - `src/districtGeometry.ts`: núcleo geométrico puro reutilizable en Worker (`buildGeometryData`) sin DOM; `buildDistrictGeometry` conserva su contrato original (`BufferGeometry`) para Centro. Soporta múltiples polígonos (`polygons`) por edificio y LOD (`detail`).
-- `src/district.ts`: `composeBuildings3dFilter` con tabla hash `['match', ['id'], labelsOrdenadosUnicos, false, true]`, `collectHiddenBuildingIds`, `FilterDebouncer` y `SharedFacadeRuntime` (un único `createFinishes` y un único `WebGLRenderer` compartidos con Centro por `WeakMap` de mapa y referencias contadas). El `inView` geográfico de Centro se conserva exactamente.
-- `src/map.ts`: monta `CityChunksLayer` entre `District3DLayer` y `Vegetation3DLayer`, compone el filtro de `buildings-3d` (Centro activo + CityChunks visibles + Reloj GLB), aplica `FilterDebouncer`, mantiene popups de clic (`district.hitTest` + `cityChunks.hitTest`) y propaga 2D / Fachadas / Alturas / `retryAll`.
+- `src/district.ts`: `collectHiddenBuildingIds` y `SharedFacadeRuntime` (un único `createFinishes` y un único `WebGLRenderer` compartidos con Centro por `WeakMap` de mapa y referencias contadas). El `inView` geográfico de Centro se conserva exactamente.
+- `src/map.ts`: monta `CityChunksLayer` entre `District3DLayer` y `Vegetation3DLayer`, marca los edificios planos cubiertos (Centro activo + CityChunks visibles + modelos GLB), mantiene popups de clic (`district.hitTest` + `cityChunks.hitTest`) y propaga 2D / Fachadas / Alturas / `retryAll`.
 
 ## Por qué `@mapbox/vector-tile` y `pbf` no se importan
 
@@ -36,41 +36,42 @@ Aunque existen como paquetes transitivos dentro de `.pnpm`, **no resuelven desde
 
 ## Presupuesto, LOD, LRU y trabajo en hilo principal
 
-- Objetivo: **12 chunks vivos** (`CITY_TARGET_CHUNKS = 12`), clamp de configuración entre **9 y 16** (`CITY_MIN_CHUNKS` / `CITY_MAX_CHUNKS`), máximo duro de **16** registros vivos (incluyendo `loading` y `evicting`) y **1.5 millones de triángulos GPU** (`CITY_MAX_TRIANGLES = 1_500_000`).
+- Objetivo: **12 chunks vivos** (`CITY_TARGET_CHUNKS = 12`), clamp de configuración entre **9 y 16** (`CITY_MIN_CHUNKS` / `CITY_MAX_CHUNKS`), máximo duro de **16** registros vivos (incluyendo los que cargan y los guardados) y **1.5 millones de triángulos GPU** (`CITY_MAX_TRIANGLES = 1_500_000`).
 - Prioridad: distancia del centro de cámara al cuadrado geográfico de cada tesela z16 (0 si el centro cae dentro), seleccionando teselas del viewport expandido un 12% más el anillo 3x3 del centro.
 - LOD:
   - **Cercano** (`distM <= 380 m`, `CITY_NEAR_RADIUS_M`): muros con AO y zócalo + pretiles detallados + props de azotea + losa de techo.
   - **Lejano**: muros + losas planas de azotea, sin pretiles, sin props y sin malla de sombra (ahorra ~80% de triángulos frente a LOD cercano).
-  - Cuando un chunk lejano ya visible entra en radio cercano se solicita su versión `near` y se intercambia **atómicamente** en el frame en que se sube, conservando el chunk anterior hasta ese instante y aplicando los mismos offsets de altura (sin parpadeo). No hay downgrades por movimiento (solo al reingresar tras evicción).
-- LRU: `lastUsed` se refresca en chunks deseados. Víctimas: primero chunks ya no deseados, luego `lastUsed` más antiguo (desempate por mayor distancia), sin tocar protegidos ni chunks ya en fase `evicting`.
+  - Cuando un chunk lejano ya visible entra en radio cercano se solicita su versión `near` y se intercambia **atómicamente** en el frame en que se sube, conservando el chunk anterior hasta ese instante y aplicando los mismos offsets de altura (sin parpadeo). No hay downgrades por movimiento.
+- Cola: hasta 4 cargas a la vez. Cada una que termina o falla pide la siguiente, aunque la cámara no se mueva.
+- LRU: `lastUsed` se refresca en chunks deseados. Víctimas: primero chunks ya no deseados, luego `lastUsed` más antiguo (desempate por mayor distancia), sin tocar protegidos.
 - Hilo principal (< ~4 ms):
   - Toda decodificación, recorte, fusión y construcción de buffers ocurre en el Worker.
-  - **Como máximo 1 chunk subido por frame** (creación normal o intercambio de upgrade, nunca ambos): envuelve los typed arrays recibidos con `new BufferAttribute` sin copiarlos y sin recalcular `boundingSphere` (`frustumCulled = false`).
+  - **Como máximo 1 chunk subido por frame** (creación normal o intercambio de upgrade, nunca ambos): envuelve los typed arrays recibidos con `new BufferAttribute` sin copiarlos. La esfera de cada bloque sale de sus límites y cotas (`fitBounds`), sin recorrer vértices, y Three.js descarta los que quedan fuera de la cámara. El primer dibujo no se descarta: así los datos llegan a la GPU de un bloque por cuadro y no todos juntos al girar.
   - Disposición acotada por frame (lotes pequeños de geometrías ya fuera de escena).
-  - Alturas por terreno acotadas por tiempo (~1.8 ms) y número de consultas (~96) por frame, y como máximo **un chunk** de buffers actualizados por frame usando `addUpdateRange` (actualización parcial `bufferSubData` de Three 0.170).
-  - **Sin bucles perpetuos de render:** solo se llama `map.triggerRepaint()` cuando una etapa hizo progreso real (subida, intercambio, lote de alturas con avance pendiente o evicción finalizada). Las respuestas del worker despiertan el siguiente frame bajo demanda.
+  - Alturas por terreno acotadas por tiempo y número de consultas por frame (1.8 ms y 96 en movimiento, 10 ms y 1200 con la cámara quieta), y como máximo **un chunk** de buffers actualizados por frame usando `addUpdateRange` (actualización parcial `bufferSubData` de Three 0.170).
+  - **Sin bucles perpetuos de render:** solo se llama `map.triggerRepaint()` cuando una etapa hizo progreso real (subida, intercambio, lote de alturas con avance pendiente o bloque que entra o sale). Las respuestas del worker despiertan el siguiente frame bajo demanda.
 
 ## Sin parpadeo ni huecos en `buildings-3d`
 
-MapLibre marca la fuente vectorial para recarga (`'reload'`) al llamar `setFilter`, por lo que los cambios se deben aplicar con debounce y en el orden correcto:
+Un edificio plano tapado por una malla lleva el estado `covered` (`setFeatureState`), y `unlessCovered` (`src/farFacades.ts`) lo dibuja a 1000 km de altura, detrás de la cámara. El cambio se ve en el cuadro siguiente. Antes se usaba `setFilter`: MapLibre rehacía todas las teselas de la ciudad y vaciaba las que tenía guardadas, en cada zoom.
 
 1. **Ocultar después de visible:**
-   - Un chunk recién construido espera en CPU (`readyQueue`) hasta que `tryAdmit` confirma que cabe bajo caps duros tras iniciar desalojos si hacen falta.
+   - Un chunk recién construido espera en CPU (`readyQueue`) hasta que `tryAdmit` confirma que cabe bajo caps duros, soltando antes los que hagan falta.
    - Al subir con relieve activo, las alturas iniciales se calculan en lotes incrementales **antes** de añadir sus meshes a la escena (`preparing`), mientras la extrusión plana sigue visible al 100%. Sin relieve, se añade en el mismo frame.
-   - En `render()`, después de `renderer.render(scene, camera)` real, los chunks en escena se marcan `visible = true`. Solo entonces sus `coveredIds` entran en `getHiddenIds()` y `map.ts` programa `setFilter` con debounce (~110 ms, `maxWait` ~260 ms).
-   - Además la malla de CityChunks se construye con un envolvente minúsculo ligeramente mayor que la extrusión plana (`minHeight` 2.6 m, `roofLift` 0.08 m, `wallOutset` 0.06 m): durante la breve recarga de teselas de MapLibre el sólido texturizado cubre a la extrusión plana sin z-fighting.
-2. **Restaurar antes de evicción:**
-   - Un chunk `active` desalojado pasa a `evicting`: sus IDs salen del filtro deseado (se programa `setFilter` urgente ~28 ms) **pero sus meshes siguen en escena y dibujándose** (`totalTriangles` los sigue contabilizando).
-   - `map.ts` notifica `notifyFilterApplied(ids)` tras cada `setFilter`. Cuando una llamada posterior al inicio de la evicción ya no contiene esos IDs y además llega `idle` (o gracia de ~420 ms / timeout duro de 4 s como red de seguridad), se quitan los meshes de la escena, se elimina el registro del presupuesto y sus geometrías se disponen en un frame posterior.
-   - Si la cámara vuelve a querer ese chunk mientras está en `evicting`, se reactiva sin dejar de haberlo dibujado (`reactivate`) y se vuelve a ocultar su plano sin hueco.
-3. **2D y «Alturas»:** `getHiddenIds()` pasa a vacío de inmediato y todos los chunks activos entran al mismo flujo `evicting`: se restaura toda la extrusión plana antes de retirar la malla texturizada, y una vez retirada ya no se vuelve a dibujar. El Reloj conserva su lógica `clockBuildingHidden` de siempre.
-4. **Popups de clic:** los edificios ocultos en `buildings-3d` ya no salen en `queryRenderedFeatures`, así que `handleMapClick` cae en `district.hitTest` y luego en `cityChunks.hitTest` (bbox + punto-en-polígono con huecos sobre `polygons`) abriendo el mismo popup con `h` y `source`.
+   - En `render()` entra a lo sumo un chunk por cuadro (`nextToShow`). Solo después de dibujarlo sus `coveredIds` entran en `getHiddenIds()`.
+   - La malla de CityChunks tiene un envolvente minúsculo ligeramente mayor que la extrusión plana (`minHeight` 2.6 m, `roofLift` 0.08 m, `wallOutset` 0.06 m): en el cuadro en que coinciden no hay z-fighting.
+2. **Guardar en vez de tirar:**
+   - Al salir de la vista, alejarse de z16, o pasar a 2D o «Alturas», los chunks salen de escena uno por cuadro (`nextToHide`): el que sale todavía se dibuja en el cuadro en que su plano se restaura, sin hueco.
+   - La malla se queda en memoria bajo los mismos caps. Al volver se dibuja de inmediato, sin red, sin worker y sin subirla otra vez.
+   - Solo se sueltan los guardados más antiguos, y solo cuando un chunk a la vista necesita su lugar (`parkedToDrop`) o sus triángulos (`tryAdmit`).
+3. **Alturas al volver:** un chunk guardado no se reasienta. Si llegó relieve mientras tanto (`settledGen`), se revisa al regresar.
+4. **Popups de clic:** `handleMapClick` ignora los edificios planos con estado `covered` y cae en `district.hitTest` y luego en `cityChunks.hitTest` (bbox + punto-en-polígono con huecos sobre `polygons`) abriendo el mismo popup con `h` y `source`.
 
 ## Relieve (`queryTerrainElevation`)
 
 - Con relieve apagado, offset vertical = 0 (coincide con `buildings-3d` a base 0).
 - Con relieve encendido, la escena usa `originElev = 0` y cada edificio desplaza sus vértices por `E * cos(lat0) / cos(latEdificio)`, donde `E` viene de `map.queryTerrainElevation(centroidLngLat)`. Así su coordenada Mercator `z` equivale exactamente a `mercatorZfromAltitude(E, latEdificio)` en toda la ciudad, no solo en el origen.
-- Evento `terrain` incrementa `terrainGen` y encola refinamiento incremental; eventos `idle` reintentan una vez por idle únicamente los puntos cuyo DEM aún no tenía muestra (`queryTerrainElevation` devolvió `null`), sin girar en vacío.
+- Evento `terrain` incrementa `terrainGen` y encola refinamiento incremental. `src/map.ts` lo emite otra vez al llegar cada tesela de relieve, así que no se reintenta en cada `idle`.
 
 ## Pruebas y verificación
 
@@ -80,8 +81,7 @@ Archivos: `tests/cityChunks.test.ts` y `tests/district.test.ts`.
 - Propiedad de dueño único en 7x7 teselas reales z16 alrededor del Reloj: 25 dueños con vecindarios propios, **cero IDs duplicados**, **cero huecos** en 3x3 interior (cada ID cubierto exactamente una vez) y conservación aditiva de área en fusiones de costura (más de 30 edificios en más de una tesela).
 - Caso sintético exacto de rectángulo partido entre dos teselas: dueño único, área total igual al rectángulo completo y cero solape de polígonos.
 - LOD near vs far (pretiles/props presentes solo en near), mallas multipolígono con área de losa exacta, typed arrays `Float32Array`/`Uint32Array`.
-- Planificador LRU y caps: prioridad por distancia, cap de 1.5M triángulos, cap de chunks vivos, ocultamiento solo tras `noteRendered`, restauración antes de borrar triángulos, `reactivate` sin parpadeo, limpieza en 2D/Alturas, `neverHideIds` para Centro y Reloj.
-- `FilterDebouncer` con fake timers: coalescencia en un `setFilter`, urgencia corta para restauración, espera máxima acotada y cancelación.
+- Planificador LRU y caps: prioridad por distancia, cap de 1.5M triángulos, cap de chunks vivos, ocultamiento solo tras dibujar, bloques guardados que vuelven sin otra carga y se sueltan por antigüedad solo si falta lugar, `neverHideIds` para Centro y Reloj.
 - Integración `chunkWorker.ts` real en Node con `self` y `fetch` mockeados (sirviendo HTTP 206 `Range` y gzip desde `city.pmtiles`): mensajes `init`/`build`/`cancel`/`dispose`, respuestas `far`/`near` consistentes y cancelación efectiva durante fetch.
 - `SharedFacadeRuntime`: una sola llamada a `createFinishes` y una sola instancia de `WebGLRenderer` con ref-count. `District3DLayer` conserva `inView` geográfico con `getBounds` y `pad` a zoom cercano.
 

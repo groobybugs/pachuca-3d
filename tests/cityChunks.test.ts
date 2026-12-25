@@ -36,12 +36,7 @@ import {
   ringArea,
   type Ring,
 } from '../src/districtGeometry';
-import {
-  FilterDebouncer,
-  collectHiddenBuildingIds,
-  composeBuildings3dFilter,
-} from '../src/district';
-import { extractBuildingIds } from '../src/cityChunks';
+import { CityChunksLayer, extractBuildingIds } from '../src/cityChunks';
 
 const ORIGIN = DEFAULT_CHUNK_ORIGIN;
 const Z = CITY_CHUNK_ZOOM;
@@ -57,14 +52,6 @@ function openLocalArchive(): { archive: PMTiles; close: () => void } {
     },
   };
   return { archive: new PMTiles(source), close: () => undefined };
-}
-
-function evalMatchFilter(expr: unknown, id: number): boolean {
-  if (expr === null) return true;
-  const e = expr as unknown[];
-  if (e[0] !== 'match') throw new Error('esperado match');
-  const labels = e[2] as number[];
-  return labels.includes(id) ? Boolean(e[3]) : Boolean(e[4]);
 }
 
 function rectFlat(x0: number, y0: number, x1: number, y1: number): FlatRing {
@@ -535,7 +522,7 @@ describe('presupuesto LRU, cap de triángulos, LOD y prioridad', () => {
     expect(parseChunkKey('bad')).toBeNull();
   });
 
-  it('oculta flat solo tras render visible y restaura flat antes de retirar geometría evictada', () => {
+  it('cubre el edificio plano solo tras dibujar su malla y lo devuelve al salir de la vista, sin tirar la malla', () => {
     const tiles = makeCandidates(ORIGIN, 16);
     const p = new ChunkStreamPlanner({ targetCount: 12, maxAlive: 16, maxTriangles: 1_500_000, neverHideIds: new Set([81099, 5000]) });
     p.setViewport(tiles, true, 1);
@@ -549,27 +536,60 @@ describe('presupuesto LRU, cap de triángulos, LOD y prioridad', () => {
     expect(adm.ok).toBe(true);
     p.noteUploaded(tiles[0].key, 40_000, 2);
     p.noteRevealed(tiles[0].key);
-    expect(p.getHiddenIds()).toEqual([]); // en escena pero todavía no renderizado -> NO ocultar flat
+    expect(p.getHiddenIds()).toEqual([]); // en escena pero todavía no renderizado: el plano sigue
 
-    p.noteRendered();
-    expect(p.getHiddenIds()).toEqual([101, 102]); // 5000 (centro) y 81099 (reloj) jamás ocultados por CityChunks
-    expect(p.getHiddenIds()).toBe(p.getHiddenIds()); // referencia estable cacheada
+    expect(p.nextToShow()).toBe(tiles[0].key);
+    p.setVisible(tiles[0].key, true);
+    expect(p.nextToShow()).toBeNull();
+    const hidden = p.getHiddenIds();
+    expect(hidden).toEqual([101, 102]); // 5000 (centro) y 81099 (reloj) jamás ocultados por CityChunks
 
-    // Evicción: pasa a evicting -> IDs salen del filtro para restaurar flat, PERO triángulos/malla siguen vivos
-    const ev = p.evict(tiles[0].key);
-    expect(ev.immediate).toBe(false);
+    // Mover la cámara sin cambiar de bloques no cambia la referencia: map.ts no repite trabajo.
+    p.setViewport(tiles, true, 3);
+    expect(p.getHiddenIds()).toBe(hidden);
+
+    // Zoom lejano: el plano vuelve y la malla se guarda. Antes esta lista era nueva en cada consulta y repintaba sin fin.
+    p.setViewport([], false, 4);
+    expect(p.nextToHide()).toBe(tiles[0].key);
+    p.setVisible(tiles[0].key, false);
+    expect(p.nextToHide()).toBeNull();
     expect(p.getHiddenIds()).toEqual([]);
-    expect(p.totalTriangles).toBe(40_000); // sigue dibujándose mientras flat se restaura
-    expect(p.getRecord(tiles[0].key)?.phase).toBe('evicting');
+    expect(p.getHiddenIds()).toBe(p.getHiddenIds());
+    expect(p.totalTriangles).toBe(40_000);
 
-    // Si la cámara vuelve durante la restauración, reactiva sin parpadeo
-    expect(p.reactivate(tiles[0].key, 3)).toBe(true);
+    // Al volver está lista de inmediato, sin pedir otra carga.
+    const starts = p.setViewport(tiles, true, 5);
+    expect(starts.map((x) => x.key)).not.toContain(tiles[0].key);
+    expect(p.nextToShow()).toBe(tiles[0].key);
+    p.setVisible(tiles[0].key, true);
     expect(p.getHiddenIds()).toEqual([101, 102]);
 
-    p.evict(tiles[0].key);
-    expect(p.finalizeEviction(tiles[0].key)).toBe(true);
+    expect(p.evict(tiles[0].key)).toBeNull(); // no hay carga que cancelar
+    expect(p.getHiddenIds()).toEqual([]);
     expect(p.totalTriangles).toBe(0);
     expect(p.aliveCount).toBe(0);
+  });
+
+  it('los bloques guardados solo se sueltan cuando los de la vista necesitan su lugar, el más viejo primero', () => {
+    const tiles = makeCandidates(ORIGIN, 16);
+    const p = new ChunkStreamPlanner({ targetCount: 9, maxAlive: 9, maxTriangles: 1_500_000 });
+    const near = tiles.slice(0, 9);
+    p.setViewport(near, true, 1);
+    near.slice(0, 8).forEach((t, i) => {
+      p.noteLoadStarted(t.key, t.x, t.y, i, 'far', t.distM, 10 + i);
+      p.noteLoadResult(t.key, i, 1000, [i]);
+      p.noteUploaded(t.key, 1000, 10 + i);
+      p.noteRevealed(t.key);
+    });
+    // Vista nueva: 7 de los de antes y 2 nuevos. Queda un hueco libre y hace falta uno más.
+    p.setViewport([...near.slice(1, 8), tiles[9], tiles[10]], true, 30);
+    expect(p.parkedToDrop()).toEqual([tiles[0].key]);
+    p.evict(tiles[0].key);
+    expect(p.parkedToDrop()).toEqual([]);
+    // Con lugar de sobra no se suelta ninguno.
+    p.setViewport(near.slice(1, 4), true, 40);
+    expect(p.parkedToDrop()).toEqual([]);
+    expect(p.aliveCount).toBe(7);
   });
 
   it('cap duro de triángulos y maxAlive: desalojo LRU nunca supera presupuesto GPU', () => {
@@ -596,12 +616,9 @@ describe('presupuesto LRU, cap de triángulos, LOD y prioridad', () => {
     const blocked = p.tryAdmit(t4.key);
     expect(blocked.ok).toBe(false);
     expect(blocked.evictKeys.length).toBeGreaterThan(0);
-    expect(p.totalTriangles).toBe(300_000); // sigue bajo cap mientras se restaura
+    expect(p.totalTriangles).toBe(300_000);
 
-    for (const vk of blocked.evictKeys) {
-      p.evict(vk);
-      p.finalizeEviction(vk);
-    }
+    for (const vk of blocked.evictKeys) p.evict(vk);
     expect(p.tryAdmit(t4.key).ok).toBe(true);
     p.noteUploaded(t4.key, 100_000);
     expect(p.totalTriangles).toBeLessThanOrEqual(maxTris);
@@ -613,7 +630,7 @@ describe('presupuesto LRU, cap de triángulos, LOD y prioridad', () => {
       key, x: 0, y: 0, lod: 'far', phase, triangles: 10_000, resultTriangles: 10_000,
       coveredIds: [], lastUsed, visible: true, requestId: null, distanceM: 100,
     });
-    const list = [rec('old-non-desired', 1), rec('new-non-desired', 50), rec('desired-old', 2), rec('protected', 0), rec('evicting', -10, 'evicting')];
+    const list = [rec('old-non-desired', 1), rec('new-non-desired', 50), rec('desired-old', 2), rec('protected', 0), rec('loading', -10, 'loading')];
     const chosen = selectLruEvictions(list, new Set(['desired-old']), new Set(['protected']), 2, 0);
     expect(chosen).toEqual(['old-non-desired', 'new-non-desired']);
 
@@ -621,7 +638,7 @@ describe('presupuesto LRU, cap de triángulos, LOD y prioridad', () => {
     expect(chosen2).toEqual(['old-non-desired', 'new-non-desired', 'desired-old']);
   });
 
-  it('carga obsoleta o cancelada no contamina estado; desactivar (2D/Alturas) vacía hiddenIds', () => {
+  it('carga obsoleta o cancelada no contamina estado; desactivar (2D/Alturas) guarda lo dibujado', () => {
     const tiles = makeCandidates(ORIGIN, 12);
     const p = new ChunkStreamPlanner({ targetCount: 12 });
     p.setViewport(tiles, true, 1);
@@ -629,20 +646,19 @@ describe('presupuesto LRU, cap de triángulos, LOD y prioridad', () => {
     // Respuesta con requestId viejo -> rechazada
     expect(p.noteLoadResult(tiles[0].key, 76, 10_000, [42])).toBe(false);
     // Cancelación de carga elimina registro
-    const ev = p.evict(tiles[0].key);
-    expect(ev.immediate).toBe(true);
+    expect(p.evict(tiles[0].key)).toBe(77); // la carga que hay que cancelar
     expect(p.aliveCount).toBe(0);
 
-    // 2D / Alturas: enabled=false -> hiddenIds vacío de inmediato
+    // 2D / Alturas: enabled=false -> lo dibujado sale de escena y vuelve el plano
     p.noteLoadStarted(tiles[1].key, tiles[1].x, tiles[1].y, 78, 'far', 0, 2);
     p.noteLoadResult(tiles[1].key, 78, 10_000, [43]);
     p.tryAdmit(tiles[1].key);
     p.noteUploaded(tiles[1].key, 10_000);
     p.noteRevealed(tiles[1].key);
-    p.noteRendered();
+    p.setVisible(tiles[1].key, true);
     expect(p.getHiddenIds()).toEqual([43]);
     p.setViewport(tiles, false, 3);
-    expect(p.getHiddenIds()).toEqual([]);
+    expect(p.nextToHide()).toBe(tiles[1].key);
   });
 
   it('cantidad objetivo 9..16 chunks y teselas geográficas coherentes', () => {
@@ -782,60 +798,34 @@ describe('chunkWorker.ts de extremo a extremo (PMTiles FetchSource + transferenc
   }, 20_000);
 });
 
-describe('filtro hash, composición y debounce de setFilter', () => {
-  it('compone Centro + chunks + Reloj en un solo match O(1) sin duplicados ni 81099 espurio', () => {
-    expect(composeBuildings3dFilter([], false, [])).toBeNull();
-    const combined = composeBuildings3dFilter([55, 12, 55], false, [99, 55, CHUNK_CLOCK_ID]) as unknown[];
-    expect(combined).toEqual(['match', ['id'], [12, 55, 99], false, true]);
-    expect(evalMatchFilter(combined, 12)).toBe(false);
-    expect(combined[2]).toEqual([12, 55, 99]);
-    expect(evalMatchFilter(combined, CHUNK_CLOCK_ID)).toBe(true); // reloj solo se oculta con hideClock
-
-    const withClock = composeBuildings3dFilter([55], true, [12, 55]) as unknown[];
-    expect(withClock).toEqual(['match', ['id'], [12, 55, 81099], false, true]);
-
-    const thousands = Array.from({ length: 6000 }, (_, i) => 20_000 + i);
-    const big = composeBuildings3dFilter([], false, thousands) as unknown[];
-    expect(big.length).toBe(5);
-    expect(big[0]).toBe('match');
-    expect((big[2] as number[]).length).toBe(6000);
-    expect(collectHiddenBuildingIds([5, 5], false, [5, 6])).toEqual([5, 6]);
-  });
-
-  it('FilterDebouncer coalesce ráfagas en un solo setFilter, prioriza urgente y limita espera máxima', () => {
-    vi.useFakeTimers();
-    const run = vi.fn();
-    const d = new FilterDebouncer(run, 110, 30, 260);
-
-    for (let i = 0; i < 12; i++) d.schedule(false);
-    expect(run).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(109);
-    expect(run).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(run).toHaveBeenCalledTimes(1);
-
-    // Urgente (restauración antes de evicción) dispara en ~30 ms
-    d.schedule(false);
-    d.schedule(true);
-    vi.advanceTimersByTime(30);
-    expect(run).toHaveBeenCalledTimes(2);
-
-    // Llamadas continuas no aplazan indefinidamente por maxWaitMs
-    let elapsed = 0;
-    for (let step = 0; step < 20; step++) {
-      d.schedule(false);
-      vi.advanceTimersByTime(40);
-      elapsed += 40;
-      if (run.mock.calls.length >= 3) break;
+describe('CityChunksLayer: cola de cargas', () => {
+  it('con la cámara quieta pide todos los bloques deseados, cuatro a la vez, aunque alguno falle', () => {
+    const [lng, lat] = DEFAULT_CHUNK_ORIGIN;
+    const map = {
+      getZoom: () => 17,
+      getCenter: () => ({ lng, lat }),
+      getBounds: () => null,
+      getTerrain: () => null,
+      triggerRepaint: () => undefined,
+    };
+    const layer = new CityChunksLayer(map as never, null as never);
+    const builds: Array<{ requestId: number; x: number; y: number }> = [];
+    const internals = layer as unknown as {
+      worker: { postMessage: (m: { type: string; requestId: number; x: number; y: number }) => void };
+      onWorkerMessage: (m: unknown) => void;
+    };
+    internals.worker = { postMessage: (m) => { if (m.type === 'build') builds.push(m); } };
+    layer.handleCameraChange();
+    expect(builds).toHaveLength(4);
+    for (let i = 0; i < builds.length; i++) {
+      const { requestId, x, y } = builds[i];
+      const key = makeChunkKey(x, y);
+      internals.onWorkerMessage(i === 1
+        ? { type: 'error', requestId, key, message: 'red' }
+        : { type: 'chunk', requestId, key, triangleCount: 10, coveredIds: [], walls: [], roofs: [], props: null, buildings: [] });
+      expect(builds.length - (i + 1)).toBeLessThanOrEqual(4);
     }
-    expect(run.mock.calls.length).toBeGreaterThanOrEqual(3);
-    expect(elapsed).toBeLessThanOrEqual(320);
-
-    d.cancel();
-    const before = run.mock.calls.length;
-    d.schedule(false);
-    d.cancel();
-    vi.advanceTimersByTime(1000);
-    expect(run.mock.calls.length).toBe(before);
+    expect(new Set(builds.map((b) => `${b.x}/${b.y}`)).size).toBe(9);
+    expect(builds).toHaveLength(9);
   });
 });

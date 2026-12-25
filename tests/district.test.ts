@@ -6,7 +6,6 @@ import {
   District3DLayer,
   SharedFacadeRuntime,
   collectHiddenBuildingIds,
-  composeBuildings3dFilter,
   shouldRenderDistrict,
 } from '../src/district';
 import {
@@ -73,16 +72,6 @@ function trianglesAreaY(geom: BufferGeometry, yValue: number): number {
     }
   }
   return area;
-}
-
-function evalFilter(expr: unknown, featureId: number): boolean {
-  if (expr === null || expr === true) return true;
-  const e = expr as unknown[];
-  if (e[0] === 'match') {
-    const labels = e[2] as number[];
-    return labels.includes(featureId) ? (e[3] as boolean) : (e[4] as boolean);
-  }
-  throw new Error(`Operador inesperado en test: ${String(e[0])}`);
 }
 
 describe('distrito heroico · geometría y datos', () => {
@@ -328,41 +317,6 @@ describe('distrito heroico · culling, filtros y restauración', () => {
     expect(shouldRenderDistrict({ ...base, centerDistanceM: DISTRICT_NEAR_PLAZA_METERS + 1 })).toBe(false);
     expect(shouldRenderDistrict({ ...base, inView: false })).toBe(false);
   });
-
-  it('compone filtro de buildings-3d con Reloj sin duplicados y restaura al salir', () => {
-    // Sin ocultamientos: null (vista base sin filtro).
-    expect(composeBuildings3dFilter([], false)).toBeNull();
-
-    // Solo Reloj: match con tabla hash (O(1)), misma semántica que CLOCK_BUILDING_FILTER.
-    const clockOnly = composeBuildings3dFilter([], true);
-    expect(clockOnly).toEqual(['match', ['id'], [81099], false, true]);
-    expect(evalFilter(clockOnly, 81099)).toBe(false);
-    expect(evalFilter(clockOnly, 55)).toBe(true);
-
-    // Ocultamiento de distrito + Reloj duplicado en lista -> id único ordenado.
-    const combined = composeBuildings3dFilter([55, 81099, 12, 55], true);
-    expect(combined).toEqual(['match', ['id'], [12, 55, 81099], false, true]);
-    expect(evalFilter(combined, 81099)).toBe(false);
-    expect(evalFilter(combined, 55)).toBe(false);
-    expect(evalFilter(combined, 12)).toBe(false);
-    expect(evalFilter(combined, 99)).toBe(true);
-
-    // 645 IDs no generan 645 cláusulas != sino un solo match de longitud fija.
-    const many = Array.from({ length: 645 }, (_, i) => 20000 + i);
-    const big = composeBuildings3dFilter(many, true) as unknown[];
-    expect(big.length).toBe(5);
-    expect(big[0]).toBe('match');
-    expect((big[2] as number[]).length).toBe(646);
-    expect(evalFilter(big, 20644)).toBe(false);
-    expect(evalFilter(big, 12345)).toBe(true);
-
-    // Al alejarse (zoom < 16 / lejos de plaza) districtHidden pasa a []: se restauran edificios.
-    const restored = composeBuildings3dFilter([], true);
-    expect(evalFilter(restored, 55)).toBe(true);
-    expect(evalFilter(restored, 12)).toBe(true);
-    expect(evalFilter(restored, 81099)).toBe(false);
-    expect(composeBuildings3dFilter([], false)).toBeNull();
-  });
 });
 
 const PEER_ROOFS: FinishDescriptor[] = [
@@ -583,15 +537,10 @@ describe('mallas2 · pulido visual y filtros', () => {
 });
 
 describe('streaming integración · filtro compartido, recursos compartidos e inView geográfico', () => {
-  it('composeBuildings3dFilter acepta IDs de chunks y mantiene match hash único sin duplicados', () => {
+  it('junta distrito, bloques y Reloj sin duplicados; el Reloj solo cuenta con su modelo cargado', () => {
+    expect(collectHiddenBuildingIds([], false)).toEqual([]);
     expect(collectHiddenBuildingIds([20, 10, 20], false, [30, 10, 81099])).toEqual([10, 20, 30]);
-    const f = composeBuildings3dFilter([20, 10], true, [30, 10, 81099]) as unknown[];
-    expect(f).toEqual(['match', ['id'], [10, 20, 30, 81099], false, true]);
-    expect(f.length).toBe(5);
-    // Al salir de chunks (array vacío) se restauran enseguida los IDs de chunks
-    expect(composeBuildings3dFilter([], false, [])).toBeNull();
-    const onlyDistrict = composeBuildings3dFilter([10], false, []) as unknown[];
-    expect(onlyDistrict).toEqual(['match', ['id'], [10], false, true]);
+    expect(collectHiddenBuildingIds([20, 10], true, [30, 10, 81099])).toEqual([10, 20, 30, 81099]);
   });
 
   it('SharedFacadeRuntime crea una sola vez createFinishes y un solo WebGLRenderer con ref-count', async () => {

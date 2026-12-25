@@ -20,7 +20,7 @@
 
 **Dentro de su espacio**: el carril se acerca al eje lo necesario para que el coche quepa en el asfalto. Cada peatón camina solo el tramo de banqueta que no toca asfalto de ninguna calle; en avenidas de dos cuerpos ya no cruza por el carril contiguo.
 
-## 1. Pipeline de datos (`pipeline/build_traffic.py` → `public/data/vida.json`)
+## 1. Pipeline de datos (`pipeline/build_traffic.py` → `public/data/vida/`)
 
 Generación (desde la raíz de `pachuca-vida`, sin red):
 
@@ -41,24 +41,37 @@ Resultados medidos de la ejecución:
 
 | Métrica | Valor |
 |---|---|
-| Polilíneas en `vida.json` | 13 828 |
+| Polilíneas | 13 828 |
 | Vértices totales | 54 780 |
 | Longitud total de red | 1 861.1 km |
 | Corredor Tuzobús | 27.0 km |
-| Tamaño JSON crudo | 632 289 B |
-| **Tamaño gzip** | **221 330 B**, presupuesto 358 400 B |
+| Zonas de 1250 m | 94 |
+| **Primera vista, gzip** | **9 729 B** (`zonas.json` y `0_0.json`); antes, un solo archivo de 221 330 B |
+| Zona más pesada, gzip | 10 100 B, presupuesto 16 384 B |
+| Todas las zonas, gzip | 331 136 B, presupuesto 409 600 B |
 | **Desviación máxima frente a la geometría de z16** | **0.92 m** |
 
-La verificación se ejecuta dentro del propio script: decodifica los deltas enteros y comprueba la distancia de todos los puntos muestreados a las geometrías fuente originales de z16 mediante un `STRtree` (`assert max_d <= 1.25 m`, además de comprobar presupuesto gzip y que ningún nombre fuera de corredor Tuzobús aparezca en la salida). Si el gzip supera 350 KiB el script termina con error de salida no cero.
+La verificación se ejecuta dentro del propio script: decodifica los deltas enteros y comprueba la distancia de todos los puntos muestreados a las geometrías fuente originales de z16 mediante un `STRtree` (`assert max_d <= 1.25 m`, además de comprobar presupuesto gzip y que ningún nombre fuera de corredor Tuzobús aparezca en la salida). Si una zona o el total pasan su presupuesto, el script termina con error.
 
-### Esquema compacto de `vida.json`
+### Zonas
+
+La ciudad se parte en cuadros de 1250 m; el `0_0` está centrado en el origen (el Reloj). La simulación solo necesita las calles a 600 m de la cámara (`ZONE_LOAD_RADIUS_M`), así que la vista inicial baja un archivo. Una calle que cruza varias zonas va completa en cada una, con el mismo número en `ids`, y `mergeVidaZones` la deja una sola vez.
+
+Al acercarse a otra zona, `Traffic3DLayer` la pide y llama `setNetwork`: coches y peatones siguen donde iban y las calles conservan sus alturas. Mientras llega no se recicla a nadie; en un vuelo largo, la zona nueva se puebla completa al llegar. Las zonas a más de 2 km salen de la simulación.
 
 ```jsonc
+// zonas.json
 {
   "origin": [-98.7318, 20.1276],
   "unit": 0.2,
   "classes": ["busway", "footway", "primary", "..."], // tabla de clases OSM highway
   "names": ["Ruta T01 Tuzobús", "Tuzobús", "..."],    // SOLO nombres con Tuzobús / Tuzobus
+  "zoneM": 1250,
+  "zones": ["-1_-1", "0_0", "..."]
+}
+// 0_0.json
+{
+  "ids": [12, 57, "..."], // número estable de cada calle
   "roads": [
     // [classIndex, nameIndex (-1 si no corredor), [ix0, iy0, dx1, dy1, ...] enteros, ancho en dm si la calle es angosta]
     [0, -1, [12345, -6789, 3, 12, -2, 9]]
@@ -114,7 +127,7 @@ Modelos originales construidos proceduralmente en `src/trafficMath.ts` (nariz en
 
 - Pool fijo preasignado de hasta **`MAX_PEDESTRIANS = 190` peatones**, con **120–200 peatones dentro de `300 m`** de la cámara (en datos del Reloj se mantienen ~183–190 dentro de 300 m en todo momento).
 - **~45 % dentro de polígonos peatonales abiertos reales**: `parsePedestrianAreas` toma los polígonos `part === 'field'` (o sin `part`) de `kind === 'pedestrian'` o `kind === 'plaza'` en `plaza.geojson` (7 polígonos abiertos reales, incluido el gran campo de la plaza `kind === 'plaza', part === 'field'` que antes quedaba excluido, y excluyendo duplicados decorativos `inlay` y bandas `border`). Todos tienen puntos interiores verificados con `pointInPolygonRings` (anillos exteriores y huecos), y la selección pondera por área para que la plaza principal reciba la mayor parte. Cada paso verifica que la nueva posición siga estrictamente dentro del polígono.
-- **~55 % en aceras fuera del asfalto y pasos de plaza**: aceras construidas desde los ejes de calles conducibles desplazadas lateralmente a `laneOffset + 3.4 m` del eje (`5.8–6.4 m` desde el eje, fuera del carril de asfalto) en ambos lados de la calle (`sidewalk: true` en `FootpathPath`), más líneas `pedestrian`/`plaza` de `plaza.geojson`. Los `footway` crudos de `vida.json` se conservan en `footpaths` con `sidewalk: false` (casi la mitad caen a `< 3.5 m` del eje vial, sobre el asfalto) y **no** se usan para spawn de peatones. Caminan por `s` con ping-pong suave en extremos y se reciclan únicamente si salen de `276 m` (o en primer llenado), a posiciones `≤ 270 m` y a `≥ 62 m` de cámara cuando no es el primer llenado. Reposición adicional en `step()` (`topUpPedestriansNearCamera`) si el conteo dentro de `300 m` baja del 88 % del pool.
+- **~55 % en aceras fuera del asfalto y pasos de plaza**: aceras construidas desde los ejes de calles conducibles desplazadas lateralmente a `laneOffset + 3.4 m` del eje (`5.8–6.4 m` desde el eje, fuera del carril de asfalto) en ambos lados de la calle (`sidewalk: true` en `FootpathPath`), más líneas `pedestrian`/`plaza` de `plaza.geojson`. Los `footway` crudos de las zonas se conservan en `footpaths` con `sidewalk: false` (casi la mitad caen a `< 3.5 m` del eje vial, sobre el asfalto) y **no** se usan para spawn de peatones. Caminan por `s` con ping-pong suave en extremos y se reciclan únicamente si salen de `276 m` (o en primer llenado), a posiciones `≤ 270 m` y a `≥ 62 m` de cámara cuando no es el primer llenado. Reposición adicional en `step()` (`topUpPedestriansNearCamera`) si el conteo dentro de `300 m` baja del 88 % del pool.
 - **Aspecto y altura (~1.7 m)**: dos `InstancedMesh` pequeños que comparten matriz por peatón (torso blanco teñido por `instanceColor` con 12 colores de ropa variados más pantalones oscuros; cabeza teñida con tonos de piel variados). Malla base de `1.52 m` con `scale` por persona `1.05–1.19` -> altura total `1.60–1.81 m` (media ~`1.70 m`).
 - **Bobbing suave**: oscilación vertical ligada a la distancia caminada (`sin(phase) * 0.032 m`, máximo `±3.2 cm`), proporcional a la velocidad de paso.
 
@@ -195,9 +208,9 @@ No depende de `coveredIds` ni oculta edificios del PMTiles: solo se dibuja por e
 
 ## 7. Pruebas
 
-Archivo: `tests/traffic.test.ts` (24 pruebas):
+Archivo: `tests/traffic.test.ts` (26 pruebas):
 
-- `vida.json`: presupuesto gzip `< 350 KB`, deltas enteros y decodificación exacta, solo nombres de corredor Tuzobús, clases OSM reales, coordenadas coherentes sin segmentos degenerados ni inventados, redondeo de coordenadas locales.
+- Zonas: una sola en la vista inicial, 16 KB gzip por archivo, ninguna calle faltante a 600 m de la cámara, y al cambiar de zonas nadie se mueve. Deltas enteros y decodificación exacta, solo nombres de corredor Tuzobús, clases OSM reales, coordenadas coherentes sin segmentos degenerados ni inventados, redondeo de coordenadas locales.
 - Geometría: 60–150 triángulos por vehículo, normales unitarias y CCW consistentes, combis blancas, bus articulado de dos secciones, sombra radial con borde alfa `0`, 7 draw calls (`≤ 8`), polígono peatonal y cabeza pequeños.
 - Carril derecho: offset derecho exacto en dirección norte (`+east`) y sur (`-east`), `reverseIndex`, velocidades por clase.
 - Movimiento en ciudad real: posiciones sobre polilínea offset (`< 1e-6 m`) y laterales a la derecha, sin solapamiento por arista (`pairMinCentreGap`), buses 100 % en nombres Tuzobús, transiciones entre aristas conectadas observadas y fundidos monótonos en callejones sin salida.

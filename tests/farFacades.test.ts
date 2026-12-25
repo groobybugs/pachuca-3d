@@ -11,7 +11,7 @@ import {
   farWallPatternExpression,
   installFarFacades,
   setFarFacadesMode,
-  syncRoofFilter,
+  unlessCovered,
 } from '../src/farFacades';
 
 // Node APIs are accessed at runtime with local typing (tsconfig only includes vite/client).
@@ -241,16 +241,9 @@ describe('far facades expressions and layer', () => {
     expect(roofs.source).toBe('city');
     expect(roofs['source-layer']).toBe('buildings');
     expect(roofs.minzoom).toBe(14);
-    expect(roofs.paint['fill-extrusion-base']).toEqual([
-      'max',
-      2.5,
-      ['coalesce', ['to-number', ['get', 'h'], 6], 6],
-    ]);
-    expect(roofs.paint['fill-extrusion-height']).toEqual([
-      '+',
-      ['max', 2.5, ['coalesce', ['to-number', ['get', 'h'], 6], 6]],
-      0.25,
-    ]);
+    const height = ['max', 2.5, ['coalesce', ['to-number', ['get', 'h'], 6], 6]];
+    expect(roofs.paint['fill-extrusion-base']).toEqual(unlessCovered(height));
+    expect(roofs.paint['fill-extrusion-height']).toEqual(unlessCovered(['+', height, 0.25]));
     expect(roofs.paint['fill-extrusion-pattern']).toEqual(farRoofPatternExpression());
   });
 });
@@ -313,38 +306,5 @@ describe('installFarFacades, modes and filter sync', () => {
     setFarFacadesMode(map, 'facades');
     expect(fake.getPaintProperty('buildings-3d', 'fill-extrusion-pattern')).toEqual(farWallPatternExpression());
     expect(fake.getLayer('buildings-roofs')?.layout.visibility).toBe('visible');
-  });
-
-  it('keeps roof filter equal to buildings-3d and only updates it on change', async () => {
-    const fake = new FakeMap();
-    const initialFilter = ['!=', ['get', 'source'], 'close'] as unknown as FilterSpecification;
-    fake.filters.set('buildings-3d', initialFilter);
-    const map = fake.asMap();
-    await installFarFacades(map);
-
-    expect(fake.getFilter('buildings-roofs')).toEqual(fake.getFilter('buildings-3d'));
-    const callsAfterInstall = fake.calls.setFilter;
-
-    syncRoofFilter(map);
-    syncRoofFilter(map);
-    expect(fake.calls.setFilter).toBe(callsAfterInstall);
-    expect(fake.getFilter('buildings-roofs')).toEqual(fake.getFilter('buildings-3d'));
-
-    const nextFilter = ['all', ['!=', ['get', 'source'], 'close'], ['has', 'h']] as unknown as FilterSpecification;
-    fake.filters.set('buildings-3d', nextFilter);
-    syncRoofFilter(map);
-    expect(fake.getFilter('buildings-roofs')).toEqual(nextFilter);
-    expect(fake.calls.setFilter).toBe(callsAfterInstall + 1);
-
-    syncRoofFilter(map);
-    expect(fake.calls.setFilter).toBe(callsAfterInstall + 1);
-
-    fake.filters.set('buildings-3d', undefined);
-    syncRoofFilter(map);
-    expect(fake.getFilter('buildings-roofs') ?? undefined).toBe(fake.getFilter('buildings-3d'));
-    expect(fake.calls.setFilter).toBe(callsAfterInstall + 2);
-
-    syncRoofFilter(map);
-    expect(fake.calls.setFilter).toBe(callsAfterInstall + 2);
   });
 });

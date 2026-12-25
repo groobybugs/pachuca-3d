@@ -1,3 +1,4 @@
+import { unlessCovered } from '../src/farFacades';
 import { describe, expect, it } from 'vitest';
 import { HEIGHT_COLORS } from '../src/data';
 import {
@@ -77,7 +78,7 @@ describe('estilo cartográfico local', () => {
     expect(paint).toContain(HEIGHT_COLORS.measured);
     expect(paint).toContain(HEIGHT_COLORS.floors);
     expect(paint).toContain(HEIGHT_COLORS.estimated);
-    expect(b?.paint).not.toHaveProperty('fill-extrusion-base');
+    expect((b?.paint as Record<string, unknown>)['fill-extrusion-base']).toEqual(unlessCovered(0));
   });
 
   it('jerarquiza calles con carcasa, rellenos por clase y etiquetas de nombre', () => {

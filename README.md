@@ -53,9 +53,9 @@ build_green.py, build_ground.py, compress_textures.py, build_surfaces.py, check_
 Para evitar un doble reloj superpuesto (extrusión vectorial más modelo GLB), este build conoce la huella PMTiles de **ID de elemento `81099`** en el centroide real **`[-98.7318009, 20.1275717]`**:
 
 - Por defecto `buildings-3d` no filtra ese elemento: la huella se dibuja normalmente.
-- Solo después de que `lod0.glb` del lugar correspondiente al Reloj (`model: true`, id o nombre que contiene `reloj`) termina de cargarse sin error, `map.ts` aplica `map.setFilter('buildings-3d', ['!=', ['id'], 81099])`.
-- Si el modelo del Reloj falla o deja de estar cargado, el filtro se retira y la huella original vuelve a mostrarse.
-- Ningún otro edificio se filtra. Las constantes están en `src/style.ts` (`CLOCK_BUILDING_FEATURE_ID`, `CLOCK_BUILDING_CENTROID`, `CLOCK_BUILDING_FILTER`).
+- Solo después de que `lod0.glb` del lugar correspondiente al Reloj (`model: true`, id o nombre que contiene `reloj`) termina de cargarse sin error, `map.ts` marca ese elemento con el estado `covered` y la huella deja de verse.
+- Si el modelo del Reloj falla o deja de estar cargado, el estado se retira y la huella original vuelve a mostrarse.
+- El mismo estado oculta los edificios que ya cubre una fachada texturizada (ver `CIUDAD.md`). Las constantes están en `src/style.ts` (`CLOCK_BUILDING_FEATURE_ID`, `CLOCK_BUILDING_CENTROID`, `CLOCK_BUILDING_FILTER`).
 
 Este override depende del ID de elemento de este PMTiles en particular; si se regeneran las teselas con IDs distintos, debe actualizarse `CLOCK_BUILDING_FEATURE_ID`.
 

@@ -29,6 +29,7 @@ export {
   RepeatWrapping,
   Scene,
   ShapeUtils,
+  Sphere,
   SRGBColorSpace,
   TorusGeometry,
   Vector2,

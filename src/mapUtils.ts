@@ -93,6 +93,35 @@ export function cacheTerrainZoom(map: MaplibreMap, toLngLat: (value: LngLatLike)
   };
 }
 
+/**
+ * En cada cuadro MapLibre cruza cada tesela de cada fuente con todas las del relieve. El resultado solo depende
+ * de la tesela y de cuáles de relieve hay, así que se guarda y lo comparten todas las fuentes.
+ */
+export function cacheTerrainCoords(map: MaplibreMap): void {
+  const patched = new WeakSet<object>();
+  map.on('terrain', () => {
+    const manager = map.terrain?.tileManager;
+    if (!manager || patched.has(manager)) return;
+    patched.add(manager);
+    const original = manager.getTerrainCoords.bind(manager);
+    let keys: string[] = [];
+    let signature = '';
+    let cache = new Map<string, ReturnType<typeof original>>();
+    manager.getTerrainCoords = (tileID, ranges) => {
+      if (ranges) return original(tileID, ranges);
+      if (manager._renderableTilesKeys !== keys) {
+        keys = manager._renderableTilesKeys;
+        const next = keys.join();
+        if (next !== signature) cache = new Map();
+        signature = next;
+      }
+      let coords = cache.get(tileID.key);
+      if (!coords) cache.set(tileID.key, (coords = original(tileID)));
+      return coords;
+    };
+  });
+}
+
 /** Cota del punto más alto dentro de una huella cuadrada; null si el DEM aún no carga. */
 export function highestGround(map: MaplibreMap, lng: number, lat: number, halfSpanM: number): number | null {
   const dLng = halfSpanM / 2 / (111320 * Math.cos((lat * Math.PI) / 180));

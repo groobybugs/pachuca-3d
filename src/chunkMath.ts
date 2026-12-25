@@ -826,7 +826,7 @@ export function selectCameraTiles(
 /* ---------------------- Presupuesto, LRU y LOD --------------------------- */
 
 export type ChunkLod = 'near' | 'far';
-export type ChunkPhase = 'loading' | 'ready' | 'preparing' | 'active' | 'evicting';
+export type ChunkPhase = 'loading' | 'ready' | 'preparing' | 'active';
 
 export interface PlannerRecord {
   key: string;
@@ -859,7 +859,7 @@ export function lodForDistance(distM: number, nearRadiusM = CITY_NEAR_RADIUS_M):
 
 /**
  * Selecciona víctimas LRU: primero las que ya no son deseadas, luego las de lastUsed
- * más antiguo (desempate por mayor distancia). No toca protegidos ni 'evicting'.
+ * más antiguo (desempate por mayor distancia). No toca protegidos.
  */
 export function selectLruEvictions(
   records: Iterable<PlannerRecord>,
@@ -971,16 +971,15 @@ export class ChunkStreamPlanner {
     now?: number,
   ): Array<{ key: string; x: number; y: number; lod: ChunkLod; distM: number }> {
     const t = now ?? this.tickCounter++;
-    this.enabled = enabled;
     this.desiredList = enabled ? tiles.slice(0, this.targetCount).map((c) => ({ ...c })) : [];
+    this.enabled = enabled;
     this.desiredSet = new Set(this.desiredList.map((c) => c.key));
     const distByKey = new Map(tiles.map((c) => [c.key, c.distM]));
     for (const r of this.records.values()) {
       const d = distByKey.get(r.key);
       if (d !== undefined) r.distanceM = d;
-      if (this.desiredSet.has(r.key) && r.phase !== 'evicting') r.lastUsed = t;
+      if (this.desiredSet.has(r.key)) r.lastUsed = t;
     }
-    this.invalidateHidden();
 
     const starts: Array<{ key: string; x: number; y: number; lod: ChunkLod; distM: number }> = [];
     let availableLoads = Math.max(0, this.maxConcurrentLoads - this.loadingCount);
@@ -996,6 +995,13 @@ export class ChunkStreamPlanner {
 
   isDesired(key: string): boolean {
     return this.desiredSet.has(key);
+  }
+
+  /** Bloques guardados fuera de vista que deben dejar su lugar a los deseados que faltan. */
+  parkedToDrop(): string[] {
+    const missing = this.desiredList.filter((c) => !this.records.has(c.key)).length;
+    const excess = missing - (this.maxAlive - this.records.size);
+    return excess > 0 ? selectLruEvictions(this.records.values(), this.desiredSet, this.desiredSet, excess, 0) : [];
   }
 
   desiredCandidates(): readonly CameraTileCandidate[] {
@@ -1075,16 +1081,6 @@ export class ChunkStreamPlanner {
     this.invalidateHidden();
   }
 
-  reactivate(key: string, now?: number): boolean {
-    const r = this.records.get(key);
-    if (!r || r.phase !== 'evicting') return false;
-    r.phase = 'active';
-    r.visible = true; // nunca dejó de dibujarse durante la restauración
-    r.lastUsed = now ?? this.tickCounter++;
-    this.invalidateHidden();
-    return true;
-  }
-
   noteLodSwap(key: string, gpuTriangles: number, lod: ChunkLod, coveredIds?: readonly number[]): void {
     const r = this.records.get(key);
     if (!r) return;
@@ -1097,25 +1093,36 @@ export class ChunkStreamPlanner {
     }
   }
 
-  noteRendered(): boolean {
-    let changed = false;
+  /** Siguiente bloque listo por entrar en escena, el más cercano primero. Uno por cuadro: con 3 o con todos termina igual y da más tirones. */
+  nextToShow(): string | null {
+    let next: PlannerRecord | null = null;
     for (const r of this.records.values()) {
-      if (r.phase === 'active' && !r.visible) {
-        r.visible = true;
-        changed = true;
-      }
+      if (r.phase !== 'active' || r.visible || !this.desiredSet.has(r.key)) continue;
+      if (!next || r.distanceM < next.distanceM) next = r;
     }
-    if (changed) this.invalidateHidden();
-    return changed;
+    return next?.key ?? null;
   }
 
-  /** IDs seguros de ocultar: solo chunks activos ya dibujados al menos una vez. */
+  /** Siguiente bloque dibujado que ya no toca ver. */
+  nextToHide(): string | null {
+    for (const r of this.records.values()) if (r.visible && !this.desiredSet.has(r.key)) return r.key;
+    return null;
+  }
+
+  /** Marca un bloque como dibujado (tapa sus edificios planos) o guardado. */
+  setVisible(key: string, visible: boolean): void {
+    const r = this.records.get(key);
+    if (!r || r.visible === visible) return;
+    r.visible = visible;
+    this.invalidateHidden();
+  }
+
+  /** IDs seguros de ocultar: solo los de bloques ya dibujados. */
   getHiddenIds(): number[] {
-    if (!this.enabled) return [];
     if (this.cachedHiddenVersion === this.hiddenVersion) return this.cachedHidden;
     const set = new Set<number>();
     for (const r of this.records.values()) {
-      if (r.phase !== 'active' || !r.visible) continue;
+      if (!r.visible) continue;
       for (const id of r.coveredIds) {
         if (Number.isInteger(id) && !this.neverHideIds.has(id)) set.add(id);
       }
@@ -1125,34 +1132,12 @@ export class ChunkStreamPlanner {
     return this.cachedHidden;
   }
 
-  /**
-   * Evicción en dos fases:
-   * - loading/ready/preparing nunca se han dibujado -> se quitan de inmediato sin huecos.
-   * - active -> pasa a 'evicting', deja de pedir su ocultamiento en filter (restaura flat)
-   *   pero la capa sigue dibujándola hasta finalizeEviction.
-   */
-  evict(key: string): { immediate: boolean; requestId: number | null } {
+  /** Olvida un bloque en cualquier fase; devuelve la carga que haya que cancelar. */
+  evict(key: string): number | null {
     const r = this.records.get(key);
-    if (!r) return { immediate: true, requestId: null };
-    if (r.phase === 'loading' || r.phase === 'ready' || r.phase === 'preparing') {
-      this.records.delete(key);
-      this.invalidateHidden();
-      return { immediate: true, requestId: r.requestId };
-    }
-    if (r.phase === 'active') {
-      r.phase = 'evicting';
-      r.visible = false;
-      this.invalidateHidden();
-      return { immediate: false, requestId: null };
-    }
-    return { immediate: false, requestId: null };
-  }
-
-  finalizeEviction(key: string): boolean {
-    const r = this.records.get(key);
-    if (!r) return false;
+    if (!r) return null;
     this.records.delete(key);
     this.invalidateHidden();
-    return true;
+    return r.phase === 'loading' ? r.requestId : null;
   }
 }

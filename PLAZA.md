@@ -83,11 +83,11 @@ En `src/style.ts` (manteniendo todos los contratos y tests previos):
 
 - Ubicado **arriba** del botón plegable de la leyenda (`#legend-card`), por lo que permanece visible aunque la leyenda esté cerrada en pantallas estrechas (`< 860 px` o `< 640 px`).
 - Por defecto **`Fachadas`** (`aria-pressed="true"`), rótulo **`Centro · recreación`** y nota explícita de que las fachadas son una recreación estilizada no levantada en campo.
-- En **`Alturas`**: rótulo `Alturas · no levantadas en campo`, leyenda original de altura visible y `buildings-3d` con `BUILDING_HEIGHT_COLOR` (mapa original `HEIGHT_COLORS`) y el filtro original de `map.ts` (incluida la exclusión condicional de `81099`).
+- En **`Alturas`**: rótulo `Alturas · no levantadas en campo`, leyenda original de altura visible y `buildings-3d` con `BUILDING_HEIGHT_COLOR` (mapa original `HEIGHT_COLORS`) y todas las extrusiones a la vista (menos `81099` si cargó el modelo del Reloj).
 - En **`Fachadas`**:
   - `buildings-3d` tiñe edificios lejanos con una mezcla contenida de **marfil, arena clara, durazno pálido y gris suave**, con **ladrillo tenue solo ocasionalmente (1 de 12 ranuras, `#d6a99a` = base `faded-terracotta`)** mediante `BUILDING_FACADE_FAR_COLOR` (determinista por `id % 12`).
   - La luminancia de estos 12 colores está alineada con la paleta de muros `WALL_STYLES` de `src/finishes.ts` (media YIQ dentro de ±12 % de la media de muros, todas dentro del rango lumínico de la paleta; sin naranjas saturados ni azules ajenos).
-  - **Propiedad del filtro `buildings-3d`**: pertenece **exclusivamente a `src/map.ts`** (`composeBuildings3dFilter`, que compone huellas cubiertas del distrito 3D y la exclusión del Reloj `81099`). `buildingFilterForMode` fue **eliminado** de `src/style.ts` y `src/main.ts` solo sincroniza `fill-extrusion-color` (nunca llama `setFilter` sobre `buildings-3d`).
+  - **Qué edificios planos se ven**: lo decide **solo `src/map.ts`** (`syncCoveredBuildings`, con el estado `covered` de cada edificio; ver `CIUDAD.md`). `buildingFilterForMode` fue **eliminado** de `src/style.ts` y `src/main.ts` solo sincroniza `fill-extrusion-color` (nunca llama `setFilter` sobre `buildings-3d`).
 - **Contrato de evento para el distrito 3D**:
   ```ts
   window.dispatchEvent(new CustomEvent('atlas-detail', { detail: boolean }));

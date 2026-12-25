@@ -38,7 +38,6 @@ import {
 
 export const CITY_CHUNKS_LAYER_ID = 'city-chunks-3d';
 export const CITY_CHUNKS_PMTILES_REL = 'data/city.pmtiles';
-const RESTORE_HARD_TIMEOUT_MS = 4000;
 // Con la cámara en movimiento se asienta poco por cuadro; quieta, se termina pronto de texturizar.
 const ELEV_BATCH_MOVING = { queries: 96, ms: 1.8 };
 const ELEV_BATCH_STILL = { queries: 1200, ms: 10 };
@@ -46,8 +45,8 @@ const ELEV_BATCH_STILL = { queries: 1200, ms: 10 };
 type ThreeNS = typeof import('three');
 
 export interface CityChunksLayerCallbacks {
-  /** MapLibre debe sincronizar el filtro de buildings-3d (urgent = restauración). */
-  onHiddenIdsChange?: (urgent: boolean) => void;
+  /** Cambió qué edificios planos de buildings-3d quedan cubiertos por una malla. */
+  onHiddenIdsChange?: () => void;
 }
 
 export interface CityChunksLayerOptions {
@@ -77,6 +76,8 @@ interface ChunkBundle {
   elevOffsets: Float64Array;
   elevKnown: Float64Array;
   elevCheckedGen: Int32Array;
+  /** Última generación de relieve con todas sus cotas revisadas. */
+  settledGen: number;
   initialCursor: number;
   refineCursor: number;
   inRefineQueue: boolean;
@@ -86,13 +87,6 @@ interface ChunkBundle {
 interface ReadyItem {
   key: string;
   payload: ChunkWorkerOutboundMessage & { type: 'chunk' };
-}
-
-interface EvictWait {
-  since: number;
-  startFilterVersion: number;
-  appliedAt: number | null;
-  sawIdle: boolean;
 }
 
 export function extractBuildingIds(raw: unknown): number[] {
@@ -162,7 +156,6 @@ export class CityChunksLayer implements CustomLayerInterface {
 
   private bundles = new Map<string, ChunkBundle>();
   private disposeQueue: BufferGeometry[] = [];
-  private evictWait = new Map<string, EvictWait>();
   private refineQueue: string[] = [];
 
   private detailEnabled = true;
@@ -171,9 +164,6 @@ export class CityChunksLayer implements CustomLayerInterface {
   private disposed = false;
   private listenersAttached = false;
   private terrainGen = 1;
-  private filterApplyCounter = 0;
-  private appliedHiddenSet = new Set<number>();
-  private restoreTimer: ReturnType<typeof setTimeout> | null = null;
   private cachedHiddenRef: number[] = [];
 
   constructor(
@@ -241,14 +231,12 @@ export class CityChunksLayer implements CustomLayerInterface {
     if (this.detailEnabled === Boolean(enabled)) return;
     this.detailEnabled = Boolean(enabled);
     this.refreshCameraPlan();
-    if (!this.detailEnabled) this.syncFilterCallback(true);
   }
 
   setMode3D(is3d: boolean): void {
     if (this.mode3d === Boolean(is3d)) return;
     this.mode3d = Boolean(is3d);
     this.refreshCameraPlan();
-    if (!this.mode3d) this.syncFilterCallback(true);
   }
 
   handleCameraChange(): void {
@@ -289,24 +277,6 @@ export class CityChunksLayer implements CustomLayerInterface {
     };
   }
 
-  /** Llamado por map.ts tras cada map.setFilter('buildings-3d', ...). */
-  notifyFilterApplied(appliedHiddenIds: readonly number[]): void {
-    if (this.disposed) return;
-    this.filterApplyCounter++;
-    this.appliedHiddenSet = new Set(appliedHiddenIds);
-    const now = performance.now();
-    for (const [key, w] of this.evictWait) {
-      if (w.appliedAt !== null || w.startFilterVersion >= this.filterApplyCounter) continue;
-      const b = this.bundles.get(key);
-      if (!b) { w.appliedAt = now; continue; }
-      let stillHidden = false;
-      for (const id of b.coveredIds) {
-        if (this.appliedHiddenSet.has(id)) { stillHidden = true; break; }
-      }
-      if (!stillHidden) w.appliedAt = now;
-    }
-  }
-
   /** Punto-en-polígono para conservar popups en edificios cuya extrusión plana se ocultó. */
   hitTest(lngLat: [number, number]): { id: number; h: number; source: string } | null {
     if (this.bundles.size === 0) return null;
@@ -324,10 +294,6 @@ export class CityChunksLayer implements CustomLayerInterface {
       }
     }
     return null;
-  }
-
-  private syncFilterCallback(urgent: boolean): void {
-    this.cb.onHiddenIdsChange?.(urgent);
   }
 
   private async ensureReady(): Promise<void> {
@@ -444,35 +410,24 @@ export class CityChunksLayer implements CustomLayerInterface {
     let starts = this.planner.setViewport(candidates, enabled, now);
 
     let needRepaint = false;
-    let hiddenChanged = false;
-    let freedLoads = 0;
+    let freed = 0;
 
-    // Cancelar cargas cuya tesela salió del conjunto deseado: libera slots y aborta red/build.
+    // Lo que salió de la vista: se cancela si aún carga y se guarda sin dibujar si ya está hecho.
     for (const r of this.planner.listRecords()) {
-      if (r.phase === 'loading' && !this.planner.isDesired(r.key)) {
-        const ev = this.planner.evict(r.key);
-        if (ev.requestId !== null) this.cancelLoadByRequestId(ev.requestId);
-        freedLoads++;
-        needRepaint = true;
-      } else if (r.phase === 'ready' && !this.planner.isDesired(r.key)) {
-        this.planner.evict(r.key);
-        this.readyQueue = this.readyQueue.filter((it) => it.key !== r.key);
-      } else if (r.phase === 'evicting' && this.planner.isDesired(r.key)) {
-        if (this.planner.reactivate(r.key, now)) {
-          this.evictWait.delete(r.key);
-          hiddenChanged = true;
-        }
-      } else if (r.phase === 'active' && !this.planner.isDesired(r.key)) {
-        this.startEviction(r.key, now);
-        needRepaint = true;
-        hiddenChanged = true;
-      } else if ((r.phase === 'preparing') && !this.planner.isDesired(r.key)) {
-        this.startEviction(r.key, now);
-        needRepaint = true;
+      if (this.planner.isDesired(r.key)) {
+        const bundle = this.bundles.get(r.key);
+        if (bundle?.groupAdded && bundle.settledGen !== this.terrainGen) this.enqueueRefine(r.key, bundle);
+      } else if (r.phase === 'loading' || r.phase === 'ready') {
+        this.dropChunk(r.key);
+        freed++;
       }
     }
-
-    if (freedLoads > 0 && enabled) {
+    for (const key of this.planner.parkedToDrop()) {
+      this.dropChunk(key);
+      freed++;
+    }
+    if (freed > 0) {
+      needRepaint = true;
       starts = this.planner.setViewport(candidates, enabled, now);
     }
 
@@ -503,69 +458,30 @@ export class CityChunksLayer implements CustomLayerInterface {
       } satisfies ChunkWorkerBuildMessage);
     }
 
-    if (hiddenChanged) this.syncFilterCallback(true);
-    if (needRepaint) this.map.triggerRepaint();
+    this.cb.onHiddenIdsChange?.();
+    if (needRepaint || this.planner.nextToShow() || this.planner.nextToHide()) this.map.triggerRepaint();
   }
 
-  private startEviction(key: string, now: number): void {
-    const r = this.planner.getRecord(key);
-    if (!r) return;
+  /** Suelta un bloque. Si estaba a la vista, su edificio plano vuelve en el mismo cuadro. */
+  private dropChunk(key: string): void {
     const bundle = this.bundles.get(key);
-    if (bundle?.upgradeRequestId !== null && bundle?.upgradeRequestId !== undefined) {
-      this.cancelUpgradeByRequestId(bundle.upgradeRequestId);
-      bundle.upgradeRequestId = null;
+    if (bundle && bundle.upgradeRequestId !== null) this.cancelUpgradeByRequestId(bundle.upgradeRequestId);
+    const requestId = this.planner.evict(key);
+    if (requestId !== null) this.cancelLoadByRequestId(requestId);
+    this.readyQueue = this.readyQueue.filter((it) => it.key !== key);
+    this.upgradeQueue = this.upgradeQueue.filter((it) => it.key !== key);
+    if (bundle) {
+      this.removeBundleFromScene(bundle);
+      this.bundles.delete(key);
+      for (const g of bundle.geometries) this.disposeQueue.push(g);
     }
-    const result = this.planner.evict(key);
-    if (result.immediate) {
-      if (result.requestId !== null) this.cancelLoadByRequestId(result.requestId);
-      this.readyQueue = this.readyQueue.filter((it) => it.key !== key);
-      this.upgradeQueue = this.upgradeQueue.filter((it) => it.key !== key);
-      const b = this.bundles.get(key);
-      if (b) {
-        this.removeBundleFromScene(b);
-        this.bundles.delete(key);
-        for (const g of b.geometries) this.disposeQueue.push(g);
-      }
-      return;
-    }
-    if (!this.evictWait.has(key)) {
-      this.evictWait.set(key, {
-        since: now,
-        startFilterVersion: this.filterApplyCounter,
-        appliedAt: null,
-        sawIdle: false,
-      });
-      this.scheduleRestoreKick();
-      this.syncFilterCallback(true);
-    }
-  }
-
-  private scheduleRestoreKick(): void {
-    if (this.restoreTimer !== null || this.disposed) return;
-    this.restoreTimer = setTimeout(() => {
-      this.restoreTimer = null;
-      if (this.disposed || this.evictWait.size === 0) return;
-      const now = performance.now();
-      for (const w of this.evictWait.values()) {
-        if (w.appliedAt !== null && now - w.appliedAt >= 140) w.sawIdle = true;
-      }
-      this.map.triggerRepaint();
-      if (this.evictWait.size > 0) this.scheduleRestoreKick();
-    }, 180);
   }
 
   private handleIdle(): void {
     if (this.disposed) return;
-    let repaint = false;
-    for (const w of this.evictWait.values()) {
-      if (w.appliedAt !== null && !w.sawIdle) {
-        w.sawIdle = true;
-        repaint = true;
-      }
-    }
     // Las cotas que falten se vuelven a leer con el evento 'terrain', que map.ts emite al llegar relieve.
     // Reintentarlas aquí repintaba sin fin: los edificios fuera del relieve nunca tienen cota.
-    if (repaint || (this.map.getTerrain() && this.refineQueue.length > 0)) this.map.triggerRepaint();
+    if (this.planner.isEnabled && this.map.getTerrain() && this.refineQueue.length > 0) this.map.triggerRepaint();
   }
 
   private handleTerrainChange(): void {
@@ -611,6 +527,7 @@ export class CityChunksLayer implements CustomLayerInterface {
       const ok = this.planner.noteLoadResult(msg.key, msg.requestId, msg.triangleCount, covered);
       if (!ok) return;
       this.readyQueue.push({ key: msg.key, payload: { ...msg, coveredIds: covered } });
+      this.refreshCameraPlan(); // Hay un cupo libre: pide el siguiente aunque la cámara no se mueva.
       this.map.triggerRepaint();
       return;
     }
@@ -634,8 +551,8 @@ export class CityChunksLayer implements CustomLayerInterface {
       const failed = this.planner.noteLoadFailed(msg.key, msg.requestId);
       if (failed && !msg.cancelled) {
         this.retryAfter.set(msg.key, performance.now() + 6000);
-        if (!this.disposed) this.cb.onHiddenIdsChange?.(true);
       }
+      this.refreshCameraPlan();
     }
   }
 
@@ -663,7 +580,6 @@ export class CityChunksLayer implements CustomLayerInterface {
 
     const addMesh = (g: BufferGeometry, mat: Material) => {
       const m = new three.Mesh(g, mat);
-      m.frustumCulled = false;
       m.matrixAutoUpdate = false;
       m.updateMatrix();
       meshes.push(m);
@@ -724,6 +640,20 @@ export class CityChunksLayer implements CustomLayerInterface {
     return true;
   }
 
+  /** Esfera que envuelve el bloque ya asentado: Three no dibuja los que quedan fuera de la cámara. */
+  private fitBounds(bundle: ChunkBundle): void {
+    const { minEast, maxEast, minNorth, maxNorth } = bundle.bounds;
+    let low = Infinity;
+    let high = -Infinity;
+    bundle.buildings.forEach((b, i) => {
+      low = Math.min(low, bundle.elevOffsets[i]);
+      high = Math.max(high, bundle.elevOffsets[i] + b.h);
+    });
+    const center = new this.three!.Vector3((minEast + maxEast) / 2, (low + high) / 2, -(minNorth + maxNorth) / 2);
+    const radius = Math.hypot(maxEast - minEast, maxNorth - minNorth, high - low) / 2 + 10; // Azoteas, tinacos y pretiles.
+    for (const g of bundle.geometries) g.boundingSphere = new this.three!.Sphere(center, radius);
+  }
+
   private processElevationBatch(deadlineMs: number, maxQueries: number): boolean {
     if (!this.map || this.bundles.size === 0) return false;
     const terrainOn = Boolean(this.map.getTerrain());
@@ -732,7 +662,7 @@ export class CityChunksLayer implements CustomLayerInterface {
     let anyProgress = false;
     let fallbackElev: number | null = null;
 
-    const processOne = (bundle: ChunkBundle, index: number): boolean => {
+    const processOne = (bundle: ChunkBundle, index: number, ranges: Map<BufferAttribute, Array<[number, number]>>): boolean => {
       const b = bundle.buildings[index];
       let targetElev = 0;
       if (terrainOn) {
@@ -756,7 +686,7 @@ export class CityChunksLayer implements CustomLayerInterface {
       bundle.elevCheckedGen[index] = this.terrainGen;
       const cosRatio = Math.cos(lat0Rad) / Math.cos((b.centroidLngLat[1] * Math.PI) / 180);
       const targetOff = terrainOn ? targetElev * cosRatio : 0;
-      const changed = this.applyBuildingOffsetDelta(bundle, index, targetOff);
+      const changed = this.applyBuildingOffsetDelta(bundle, index, targetOff, ranges);
       return changed;
     };
 
@@ -765,6 +695,7 @@ export class CityChunksLayer implements CustomLayerInterface {
       for (const bundle of this.bundles.values()) {
         if (!bundle.groupAdded) {
           bundle.initialCursor = bundle.buildings.length;
+          this.fitBounds(bundle);
           this.addBundleToScene(bundle);
           anyProgress = true;
         }
@@ -773,7 +704,7 @@ export class CityChunksLayer implements CustomLayerInterface {
 
     // 1) Primero terminar pasada inicial de chunks aún ocultos bajo la extrusión plana.
     for (const bundle of this.bundles.values()) {
-      if (bundle.groupAdded || bundle.initialCursor >= bundle.buildings.length) continue;
+      if (bundle.groupAdded || bundle.initialCursor >= bundle.buildings.length || !this.planner.isDesired(bundle.key)) continue;
       const ranges = new Map<BufferAttribute, Array<[number, number]>>();
       while (
         bundle.initialCursor < bundle.buildings.length &&
@@ -781,7 +712,7 @@ export class CityChunksLayer implements CustomLayerInterface {
         (queries < 16 || performance.now() < deadlineMs)
       ) {
         const idx = bundle.initialCursor++;
-        processOne(bundle, idx);
+        processOne(bundle, idx, ranges);
         anyProgress = true;
       }
       for (const [attr, list] of ranges) {
@@ -789,6 +720,7 @@ export class CityChunksLayer implements CustomLayerInterface {
         attr.needsUpdate = true;
       }
       if (bundle.initialCursor >= bundle.buildings.length) {
+        this.fitBounds(bundle);
         this.addBundleToScene(bundle);
         anyProgress = true;
       }
@@ -801,8 +733,8 @@ export class CityChunksLayer implements CustomLayerInterface {
       while (this.refineQueue.length > 0) {
         const key = this.refineQueue[0];
         const bundle = this.bundles.get(key);
-        if (!bundle || !bundle.groupAdded) {
-          this.refineQueue.shift();
+        if (!bundle || !bundle.groupAdded || !this.planner.isDesired(key)) {
+          this.refineQueue.shift(); // Uno guardado se revisa al volver a la vista.
           if (bundle) bundle.inRefineQueue = false;
           continue;
         }
@@ -815,7 +747,7 @@ export class CityChunksLayer implements CustomLayerInterface {
           bundle.refineCursor++;
           visited++;
           if (bundle.elevCheckedGen[idx] === this.terrainGen && (terrainOn || bundle.elevOffsets[idx] === 0)) continue;
-          processOne(bundle, idx);
+          processOne(bundle, idx, ranges);
           touched++;
         }
         for (const [attr, list] of ranges) {
@@ -823,6 +755,7 @@ export class CityChunksLayer implements CustomLayerInterface {
           attr.needsUpdate = true;
         }
         if (touched > 0) anyProgress = true;
+        if (ranges.size > 0) this.fitBounds(bundle);
         // ¿Quedan pendientes en esta generación?
         let remaining = false;
         for (let i = 0; i < n; i++) {
@@ -834,6 +767,7 @@ export class CityChunksLayer implements CustomLayerInterface {
         if (!remaining) {
           this.refineQueue.shift();
           bundle.inRefineQueue = false;
+          bundle.settledGen = this.terrainGen;
         }
         break;
       }
@@ -865,8 +799,9 @@ export class CityChunksLayer implements CustomLayerInterface {
       const it = this.readyQueue[i];
       const adm = this.planner.tryAdmit(it.key, protect);
       if (!adm.ok) {
-        for (const vk of adm.evictKeys) this.startEviction(vk, now);
-        continue;
+        for (const vk of adm.evictKeys) this.dropChunk(vk);
+        this.cb.onHiddenIdsChange?.();
+        if (!this.planner.tryAdmit(it.key, protect).ok) continue;
       }
       this.readyQueue.splice(i, 1);
       const built = this.buildMeshesFromPayload(it.payload);
@@ -887,6 +822,7 @@ export class CityChunksLayer implements CustomLayerInterface {
         elevOffsets: new Float64Array(n),
         elevKnown: new Float64Array(n).fill(NaN),
         elevCheckedGen: new Int32Array(n).fill(-1),
+        settledGen: -1,
         initialCursor: 0,
         refineCursor: 0,
         inRefineQueue: false,
@@ -896,6 +832,7 @@ export class CityChunksLayer implements CustomLayerInterface {
       this.planner.noteUploaded(it.key, bundle.triangleCount, now);
       if (!this.map.getTerrain()) {
         bundle.initialCursor = n;
+        this.fitBounds(bundle);
         this.addBundleToScene(bundle);
       }
       return true;
@@ -925,9 +862,8 @@ export class CityChunksLayer implements CustomLayerInterface {
     const built = this.buildMeshesFromPayload(it.payload);
     const n = it.payload.buildings.length;
     const offsets = new Float64Array(n);
-    const oldOffsetById = new Map<number, number>();
-    for (let i = 0; i < old.buildings.length; i++) oldOffsetById.set(old.buildings[i].id, old.elevOffsets[i]);
-    for (let i = 0; i < n; i++) offsets[i] = oldOffsetById.get(it.payload.buildings[i].id) ?? 0;
+    const oldIndexById = new Map(old.buildings.map((b, i) => [b.id, i]));
+    for (let i = 0; i < n; i++) offsets[i] = old.elevOffsets[oldIndexById.get(it.payload.buildings[i].id) ?? -1] ?? 0;
 
     const next: ChunkBundle = {
       key: it.key,
@@ -941,13 +877,11 @@ export class CityChunksLayer implements CustomLayerInterface {
       triangleCount: it.payload.triangleCount,
       bounds: it.payload.bounds,
       groupAdded: old.groupAdded,
-      renderedOnce: old.renderedOnce,
+      renderedOnce: false,
       elevOffsets: new Float64Array(n),
-      elevKnown: Float64Array.from(it.payload.buildings.map((b) => {
-        const idx = old.buildings.findIndex((ob) => ob.id === b.id);
-        return idx >= 0 ? old.elevKnown[idx] : NaN;
-      })),
+      elevKnown: Float64Array.from(it.payload.buildings, (b) => old.elevKnown[oldIndexById.get(b.id) ?? -1] ?? NaN),
       elevCheckedGen: new Int32Array(n).fill(-1),
+      settledGen: -1,
       initialCursor: n,
       refineCursor: 0,
       inRefineQueue: false,
@@ -955,6 +889,7 @@ export class CityChunksLayer implements CustomLayerInterface {
     };
     // Aplicar offset absoluto sobre posiciones base (base parte de 0) antes de subir.
     for (let i = 0; i < n; i++) this.applyBuildingOffsetDelta(next, i, offsets[i]);
+    this.fitBounds(next);
 
     const wasAdded = old.groupAdded;
     this.removeBundleFromScene(old);
@@ -966,93 +901,57 @@ export class CityChunksLayer implements CustomLayerInterface {
     return true;
   }
 
-  private finalizeEvictions(now: number): boolean {
-    let changed = false;
-    for (const [key, w] of this.evictWait) {
-      if (w.appliedAt === null) {
-        if (now - w.since < RESTORE_HARD_TIMEOUT_MS) continue;
-      } else {
-        const elapsedApplied = now - w.appliedAt;
-        const readyToDrop = w.sawIdle ? elapsedApplied >= 60 : elapsedApplied >= 420;
-        if (!readyToDrop && now - w.since < RESTORE_HARD_TIMEOUT_MS) continue;
-        const bCheck = this.bundles.get(key);
-        if (bCheck && now - w.since < RESTORE_HARD_TIMEOUT_MS) {
-          let rehidden = false;
-          for (const id of bCheck.coveredIds) {
-            if (this.appliedHiddenSet.has(id)) { rehidden = true; break; }
-          }
-          if (rehidden) continue;
-        }
-      }
-      const b = this.bundles.get(key);
-      this.evictWait.delete(key);
-      if (b) {
-        this.removeBundleFromScene(b);
-        this.bundles.delete(key);
-        for (const g of b.geometries) this.disposeQueue.push(g);
-      }
-      if (this.planner.finalizeEviction(key)) changed = true;
-    }
-    if (this.disposeQueue.length > 0) {
-      // Disponer a lo sumo un lote de geometrías de chunk por frame.
-      const batch = this.disposeQueue.splice(0, 18);
-      for (const g of batch) g.dispose();
-      changed = true;
-    }
-    return changed;
-  }
-
   render(gl: WebGLRenderingContext | WebGL2RenderingContext, options: CustomRenderMethodInput): void {
     if (this.disposed || !this.ready || !this.shared || !this.scene || !this.group || !this.three) return;
     const frameStart = performance.now();
-    const now = frameStart;
     let progress = false;
 
-    if (this.finalizeEvictions(now)) progress = true;
+    // Disponer a lo sumo un lote de geometrías de chunk por frame.
+    for (const g of this.disposeQueue.splice(0, 18)) g.dispose();
 
-    // Máximo 1 subida de chunk por frame (normal o upgrade, nunca ambas).
-    if (this.planner.isEnabled) {
+    // Con zoom lejano, 2D o Alturas los bloques se quedan en memoria, listos para volver sin rehacerse.
+    const leaving = this.planner.nextToHide();
+    if (this.planner.isEnabled || leaving) {
+      // Máximo 1 subida de chunk por frame (normal o upgrade, nunca ambas).
       if (this.readyQueue.length > 0) {
-        if (this.tryUploadOne(now)) progress = true;
+        if (this.tryUploadOne(frameStart)) progress = true;
       } else if (this.upgradeQueue.length > 0) {
         if (this.tryUpgradeOne()) progress = true;
       }
-    }
 
-    const batch = this.map.isMoving() ? ELEV_BATCH_MOVING : ELEV_BATCH_STILL;
-    if (this.bundles.size > 0 && performance.now() - frameStart < batch.ms + 1.2) {
-      if (this.processElevationBatch(Math.min(frameStart + batch.ms + 1.4, performance.now() + batch.ms), batch.queries)) progress = true;
-    }
+      const batch = this.map.isMoving() ? ELEV_BATCH_MOVING : ELEV_BATCH_STILL;
+      if (this.bundles.size > 0 && performance.now() - frameStart < batch.ms + 1.2) {
+        if (this.processElevationBatch(Math.min(frameStart + batch.ms + 1.4, performance.now() + batch.ms), batch.queries)) progress = true;
+      }
 
-    const hasDrawable = this.bundles.size > 0;
-    let rendered = false;
-    if (hasDrawable) {
-      rendered = this.shared.renderScene(this.scene, this.origin, 0, this.mcClass, this.glContext ?? gl, options);
-      if (rendered) {
-        for (const b of this.bundles.values()) {
-          if (b.groupAdded) b.renderedOnce = true;
+      // Entra y sale un bloque por cuadro. El plano cambia en el cuadro siguiente: el que sale aún se dibuja en este.
+      const entering = this.planner.nextToShow();
+      for (const b of this.bundles.values()) {
+        const shown = b.key === entering || Boolean(this.planner.getRecord(b.key)?.visible);
+        for (const m of b.meshes) {
+          m.visible = shown;
+          m.frustumCulled = b.renderedOnce; // El primer dibujo sube sus datos a la GPU aunque quede detrás de la cámara.
         }
-        if (this.planner.noteRendered()) {
+        if (shown && b.groupAdded) b.renderedOnce = true;
+      }
+      if (this.bundles.size > 0 && this.shared.renderScene(this.scene, this.origin, 0, this.mcClass, this.glContext ?? gl, options)) {
+        if (entering) this.planner.setVisible(entering, true);
+        if (leaving) this.planner.setVisible(leaving, false);
+        if (entering || leaving) {
           progress = true;
-          this.syncFilterCallback(false);
+          this.cb.onHiddenIdsChange?.();
         }
       }
+      if (this.refineQueue.length > 0) progress = true;
     }
     // Sin bucle perpetuo: solo pedir otro frame si hubo progreso o queda trabajo acotable activo.
-    const pendingEvictionsReadySoon = [...this.evictWait.values()].some((w) => w.appliedAt !== null);
-    if (progress || this.disposeQueue.length > 0 || this.refineQueue.length > 0 || pendingEvictionsReadySoon) {
-      this.map.triggerRepaint();
-    }
+    if (progress || this.disposeQueue.length > 0) this.map.triggerRepaint();
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     this.detachListeners();
-    if (this.restoreTimer !== null) {
-      clearTimeout(this.restoreTimer);
-      this.restoreTimer = null;
-    }
     if (this.worker) {
       this.worker.onmessage = null;
       try {
@@ -1070,7 +969,6 @@ export class CityChunksLayer implements CustomLayerInterface {
     for (const g of this.disposeQueue) g.dispose();
     this.disposeQueue = [];
     this.bundles.clear();
-    this.evictWait.clear();
     this.readyQueue = [];
     this.upgradeQueue = [];
     this.pendingLoads.clear();

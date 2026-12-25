@@ -22,6 +22,7 @@ interface FeatureCollection<G> {
 }
 type Point = PointGeometry;
 import { HEIGHT_COLORS, PILOT_BBOX, ROAD_CLASSES } from './data';
+import { unlessCovered } from './farFacades';
 import { GRASS_IMAGE } from './plaza';
 import {
   BUS_CASING_WIDTH_M,
@@ -475,11 +476,8 @@ export function cityLayerDefinitions(): LayerSpecification[] {
       minzoom: 12.5,
       paint: {
         'fill-extrusion-color': BUILDING_HEIGHT_COLOR,
-        'fill-extrusion-height': [
-          'max',
-          2.5,
-          ['coalesce', ['to-number', ['get', 'h'], 6], 6],
-        ] as unknown as ExpressionSpecification,
+        'fill-extrusion-base': unlessCovered(0),
+        'fill-extrusion-height': unlessCovered(['max', 2.5, ['coalesce', ['to-number', ['get', 'h'], 6], 6]]),
         'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0.35, 14.5, 0.96] as unknown as ExpressionSpecification,
         'fill-extrusion-vertical-gradient': true,
       },

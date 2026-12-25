@@ -1,6 +1,5 @@
 import type {
   ExpressionSpecification,
-  FilterSpecification,
   LayerSpecification,
   Map as MapLibreMap,
 } from 'maplibre-gl';
@@ -46,6 +45,15 @@ export const FAR_TEXTURE_FILES: Record<string, string> = {
   'far-roof-membrane': 'far_roof_membrane.webp',
 };
 
+/**
+ * Un edificio plano cubierto por una malla se marca con el estado `covered` y se dibuja a 1000 km de altura:
+ * queda detrás de la cámara. Cambiar el estado es inmediato; `setFilter` rehacía todas las teselas de la ciudad
+ * y vaciaba las que MapLibre tenía guardadas.
+ */
+export function unlessCovered(meters: unknown): ExpressionSpecification {
+  return ['case', ['boolean', ['feature-state', 'covered'], false], 1e6, meters] as unknown as ExpressionSpecification;
+}
+
 function buildingHeightExpr(): ExpressionSpecification {
   return [
     'max',
@@ -83,11 +91,11 @@ export function farRoofPatternExpression(): ExpressionSpecification {
 }
 
 export function farRoofHeightExpression(): ExpressionSpecification {
-  return ['+', buildingHeightExpr(), 0.25] as unknown as ExpressionSpecification;
+  return unlessCovered(['+', buildingHeightExpr(), 0.25]);
 }
 
-export function farRoofsLayerDefinition(filter?: FilterSpecification): LayerSpecification {
-  const layer: LayerSpecification = {
+export function farRoofsLayerDefinition(): LayerSpecification {
+  return {
     id: FAR_ROOFS_LAYER_ID,
     type: 'fill-extrusion',
     source: FAR_SOURCE_ID,
@@ -95,7 +103,7 @@ export function farRoofsLayerDefinition(filter?: FilterSpecification): LayerSpec
     minzoom: FAR_ROOFS_MINZOOM,
     paint: {
       'fill-extrusion-color': '#ffffff',
-      'fill-extrusion-base': buildingHeightExpr(),
+      'fill-extrusion-base': unlessCovered(buildingHeightExpr()),
       'fill-extrusion-height': farRoofHeightExpression(),
       'fill-extrusion-pattern': farRoofPatternExpression(),
       'fill-extrusion-opacity': [
@@ -110,22 +118,6 @@ export function farRoofsLayerDefinition(filter?: FilterSpecification): LayerSpec
       'fill-extrusion-vertical-gradient': false,
     },
   };
-  if (filter !== undefined) {
-    layer.filter = cloneFilter(filter);
-  }
-  return layer;
-}
-
-function cloneFilter(filter: FilterSpecification): FilterSpecification {
-  return JSON.parse(JSON.stringify(filter)) as FilterSpecification;
-}
-
-function filterKey(filter: FilterSpecification | undefined | null): string {
-  return JSON.stringify(filter ?? null);
-}
-
-function readFilter(map: MapLibreMap, layerId: string): FilterSpecification | undefined {
-  return (map.getFilter(layerId) ?? undefined) as FilterSpecification | undefined;
 }
 
 function textureUrl(fileName: string): string {
@@ -135,7 +127,6 @@ function textureUrl(fileName: string): string {
 
 const installPromises = new WeakMap<object, Promise<void>>();
 const modes = new WeakMap<object, FarFacadesMode>();
-const lastRoofFilterKeys = new WeakMap<object, string>();
 
 async function loadMissingImages(map: MapLibreMap): Promise<void> {
   await Promise.all(
@@ -165,14 +156,10 @@ async function doInstallFarFacades(map: MapLibreMap): Promise<void> {
   const mode = modes.get(map) ?? 'facades';
 
   if (!map.getLayer(FAR_ROOFS_LAYER_ID)) {
-    const initialFilter = map.getLayer(FAR_BUILDINGS_LAYER_ID)
-      ? readFilter(map, FAR_BUILDINGS_LAYER_ID)
-      : undefined;
     // Justo encima de los muros y debajo de rótulos y capas 3D.
     const order = map.getStyle()?.layers ?? [];
     const above = order[order.findIndex((l) => l.id === FAR_BUILDINGS_LAYER_ID) + 1]?.id;
-    map.addLayer(farRoofsLayerDefinition(initialFilter), above);
-    lastRoofFilterKeys.set(map, filterKey(initialFilter));
+    map.addLayer(farRoofsLayerDefinition(), above);
   }
 
   if (map.getLayer(FAR_BUILDINGS_LAYER_ID)) {
@@ -197,19 +184,4 @@ export function setFarFacadesMode(map: MapLibreMap, mode: FarFacadesMode): void 
   if (map.getLayer(FAR_ROOFS_LAYER_ID)) {
     map.setLayoutProperty(FAR_ROOFS_LAYER_ID, 'visibility', mode === 'facades' ? 'visible' : 'none');
   }
-}
-
-export function syncRoofFilter(map: MapLibreMap): void {
-  if (!map.getLayer(FAR_BUILDINGS_LAYER_ID) || !map.getLayer(FAR_ROOFS_LAYER_ID)) return;
-  const filter = readFilter(map, FAR_BUILDINGS_LAYER_ID);
-  const key = filterKey(filter);
-  const lastKey = lastRoofFilterKeys.get(map);
-  if (lastKey !== undefined) {
-    if (lastKey === key) return;
-  } else if (filterKey(readFilter(map, FAR_ROOFS_LAYER_ID)) === key) {
-    lastRoofFilterKeys.set(map, key);
-    return;
-  }
-  map.setFilter(FAR_ROOFS_LAYER_ID, filter ? cloneFilter(filter) : undefined);
-  lastRoofFilterKeys.set(map, key);
 }

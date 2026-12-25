@@ -7,7 +7,6 @@ type ThreeNS = typeof import('three');
 type GeomModule = typeof import('./districtGeometry');
 type CentroData = import('./districtGeometry').CentroData;
 type BuiltDistrictGeometry = import('./districtGeometry').BuiltDistrictGeometry;
-type ExpressionSpecification = import('maplibre-gl').ExpressionSpecification;
 type UsesData = import('./districtGeometry').UsesData;
 
 export const USOS_DATA_REL = 'data/usos.json';
@@ -89,10 +88,7 @@ export function shouldRenderDistrict(v: DistrictVisibilityInput): boolean {
   );
 }
 
-/**
- * Compone el filtro de buildings-3d con el ocultamiento dinámico del Reloj (id 81099).
- * Usa feature id (`['id']`) como CLOCK_BUILDING_FILTER y elimina duplicados.
- */
+/** Edificios planos que ya cubre una malla: distrito, bloques y, si cargó su modelo, el Reloj. Sin duplicados. */
 export function collectHiddenBuildingIds(
   hiddenDistrictIds: readonly number[],
   hideClock: boolean,
@@ -107,74 +103,6 @@ export function collectHiddenBuildingIds(
   }
   if (hideClock) ids.add(CLOCK_BUILDING_ID);
   return [...ids].sort((a, b) => a - b);
-}
-
-export function composeBuildings3dFilter(
-  hiddenDistrictIds: readonly number[],
-  hideClock: boolean,
-  streamedHiddenIds: readonly number[] = [],
-): ExpressionSpecification | null {
-  const sorted = collectHiddenBuildingIds(hiddenDistrictIds, hideClock, streamedHiddenIds);
-  if (sorted.length === 0) return null;
-  // match con arreglo de etiquetas compila a tabla hash O(1) en MapLibre (sin cientos de != encadenados).
-  return ['match', ['id'], sorted, false, true] as unknown as ExpressionSpecification;
-}
-
-/**
- * Debounce con espera máxima: agrupa ráfagas de setFilter (que recargan teselas en
- * MapLibre) y da paso rápido a restauraciones urgentes sin dejar trabajo pendiente.
- */
-export class FilterDebouncer {
-  private timer: ReturnType<typeof setTimeout> | null = null;
-  private firstAt = 0;
-  private pendingUrgent = false;
-
-  constructor(
-    private readonly run: () => void,
-    private readonly debounceMs = 110,
-    private readonly urgentMs = 30,
-    private readonly maxWaitMs = 260,
-  ) {}
-
-  get pending(): boolean {
-    return this.timer !== null;
-  }
-
-  schedule(urgent = false): void {
-    const now = Date.now();
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    } else {
-      this.firstAt = now;
-    }
-    this.pendingUrgent = this.pendingUrgent || urgent;
-    const delay = this.pendingUrgent ? this.urgentMs : this.debounceMs;
-    const capped = Math.max(0, Math.min(delay, this.maxWaitMs - (now - this.firstAt)));
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      this.firstAt = 0;
-      this.pendingUrgent = false;
-      this.run();
-    }, capped);
-  }
-
-  flush(): void {
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    }
-    this.firstAt = 0;
-    this.pendingUrgent = false;
-    this.run();
-  }
-
-  cancel(): void {
-    if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = null;
-    this.firstAt = 0;
-    this.pendingUrgent = false;
-  }
 }
 
 /** Comparte un único createFinishes y un único WebGLRenderer entre Centro y CityChunks. */
@@ -365,6 +293,7 @@ export class District3DLayer implements CustomLayerInterface {
   private mode3d = true;
   private disposed = false;
   private listenersAttached = false;
+  private cameraMoved = true;
 
   private originElev = 0;
   private knownElev: number[] = [];
@@ -437,12 +366,15 @@ export class District3DLayer implements CustomLayerInterface {
   }
 
   handleCameraChange(): void {
+    this.cameraMoved = true;
     this.updateActive(false);
   }
 
   handleIdle(): void {
     if (!this.ready) return;
     this.updateActive(false);
+    if (!this.cameraMoved) return; // Relieve nuevo avisa con 'terrain'; en reposo las cotas son las mismas.
+    this.cameraMoved = false;
     const changed = this.refreshElevations();
     if (changed && !this.disposed) this.map.triggerRepaint();
   }

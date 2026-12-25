@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Map as MaplibreMap } from 'maplibre-gl';
-import { cacheTerrainZoom, highestGround, requestAnimationRepaint, throttleIdle } from '../src/mapUtils';
+import { cacheTerrainCoords, cacheTerrainZoom, highestGround, requestAnimationRepaint, throttleIdle } from '../src/mapUtils';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -68,5 +68,34 @@ describe('cacheTerrainZoom', () => {
     expect(covering).toBe(2);
     map.terrain = null;
     expect(map.queryTerrainElevation({ lng: 1 })).toBeNull();
+  });
+});
+
+describe('cacheTerrainCoords', () => {
+  it('cruza cada tesela con el relieve una vez y repite solo si cambian las del relieve', () => {
+    let calls = 0;
+    const manager = {
+      _renderableTilesKeys: ['a', 'b'],
+      getTerrainCoords: (tile: { key: string }, _ranges?: unknown) => {
+        calls++;
+        return { [tile.key]: tile };
+      },
+    };
+    let onTerrain = (): void => undefined;
+    const map = { terrain: { tileManager: manager }, on: (_: string, fn: () => void) => { onTerrain = fn; } };
+    cacheTerrainCoords(map as unknown as MaplibreMap);
+    onTerrain();
+    onTerrain();
+    const first = manager.getTerrainCoords({ key: 't1' });
+    expect(manager.getTerrainCoords({ key: 't1' })).toBe(first);
+    manager._renderableTilesKeys = ['a', 'b']; // MapLibre crea la lista en cada cuadro aunque sea igual.
+    expect(manager.getTerrainCoords({ key: 't1' })).toBe(first);
+    manager.getTerrainCoords({ key: 't2' });
+    expect(calls).toBe(2);
+    manager._renderableTilesKeys = ['a', 'c'];
+    expect(manager.getTerrainCoords({ key: 't1' })).not.toBe(first);
+    expect(calls).toBe(3);
+    manager.getTerrainCoords({ key: 't1' }, {}); // Las imágenes con rango propio no se guardan.
+    expect(calls).toBe(4);
   });
 });
