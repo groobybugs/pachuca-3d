@@ -214,8 +214,14 @@ export class AtlasController {
     // Mientras carga el relieve fino MapLibre contesta con el burdo. Al llegar, se avisa a todas las capas
     // para que edificios, árboles y coches vuelvan a asentarse; si no, quedaban corridos en las laderas.
     let finerRelief = false;
+    let seated = false;
     this.map.on('sourcedata', (ev) => {
-      if (ev.sourceId === DEM_SOURCE && ev.tile) finerRelief = true;
+      if (ev.sourceId !== DEM_SOURCE || !ev.tile) return;
+      finerRelief = true;
+      // La primera tesela sube el suelo unos 2 400 m: se avisa ya, sin esperar el reposo, o la ciudad queda enterrada.
+      if (seated || !this.map.getTerrain() || !this.map.queryTerrainElevation(this.map.getCenter())) return;
+      seated = true;
+      this.map.fire('terrain');
     });
     this.map.on('idle', () => {
       if (!finerRelief || !this.reliefEnabled) return;
@@ -388,7 +394,7 @@ export class AtlasController {
   // Referencias estables + FilterDebouncer: setFilter recarga teselas y no debe llamarse por frame.
   private currentFilterSlices(): { ids: readonly number[]; chunkIds: readonly number[]; hideClock: boolean } {
     const st = this.districtLayer?.getRenderState();
-    const useDistrict = Boolean(st?.ready && st.active && this.detailEnabled && this.is3d);
+    const useDistrict = Boolean(st?.drawn && st.active && this.detailEnabled && this.is3d);
     let ids: readonly number[] = useDistrict && st ? st.coveredIds : EMPTY_DISTRICT_IDS;
     if (this.modelBuildingIds.length > 0) {
       // Referencia estable por base: el filtro solo se reaplica si cambia de verdad.

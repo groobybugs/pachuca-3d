@@ -316,7 +316,7 @@ export class SharedFacadeRuntime {
 }
 
 export interface DistrictLayerCallbacks {
-  onStateChange?: (state: { ready: boolean; active: boolean; coveredIds: number[] }) => void;
+  onStateChange?: (state: { ready: boolean; drawn: boolean; active: boolean; coveredIds: number[] }) => void;
 }
 
 export class District3DLayer implements CustomLayerInterface {
@@ -348,6 +348,7 @@ export class District3DLayer implements CustomLayerInterface {
   private loadPromise: Promise<void> | null = null;
   private failed = false;
   private ready = false;
+  private drawn = false;
   private active = false;
   private detailEnabled = true;
   private mode3d = true;
@@ -411,9 +412,10 @@ export class District3DLayer implements CustomLayerInterface {
     this.updateActive(true);
   }
 
-  getRenderState(): { ready: boolean; active: boolean; coveredIds: number[] } {
+  getRenderState(): { ready: boolean; drawn: boolean; active: boolean; coveredIds: number[] } {
     return {
       ready: this.ready,
+      drawn: this.ready && this.drawn,
       active: this.active,
       coveredIds: this.ready ? this.built?.coveredIds ?? [] : [],
     };
@@ -717,6 +719,11 @@ export class District3DLayer implements CustomLayerInterface {
     renderer.resetState();
     renderer.render(this.scene, camera);
     renderer.resetState();
+    // Los edificios simples se ocultan solo cuando los texturizados ya están en pantalla.
+    if (!this.drawn) {
+      this.drawn = true;
+      this.cb.onStateChange?.(this.getRenderState());
+    }
   }
 
   dispose(): void {
