@@ -1,0 +1,286 @@
+[
+  {
+    "id": "overview-z14",
+    "title": "Overview z14",
+    "description": "City overview at zoom 14 (district layer is below its z16 activation threshold).",
+    "center": [
+      -98.735,
+      20.126
+    ],
+    "zoom": 14,
+    "pitch": 0,
+    "bearing": 0,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "overview-z15-5",
+    "title": "Overview z15.5",
+    "description": "Centro overview at zoom 15.5 above the plaza.",
+    "center": [
+      -98.7325,
+      20.1278
+    ],
+    "zoom": 15.5,
+    "pitch": 45,
+    "bearing": -14,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "centro-z17-8",
+    "title": "Centro z17.8",
+    "description": "Reloj Monumental and hero district at zoom 17.8.",
+    "center": [
+      -98.7318009,
+      20.1275717
+    ],
+    "zoom": 17.8,
+    "pitch": 55,
+    "bearing": -14,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "reloj-norte",
+    "title": "Reloj from north",
+    "description": "Clock tower close view, camera looking north (bearing 0).",
+    "center": [
+      -98.7318009,
+      20.1275717
+    ],
+    "zoom": 18.3,
+    "pitch": 55,
+    "bearing": 0,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "reloj-este",
+    "title": "Reloj from east",
+    "description": "Clock tower close view, camera looking east (bearing 90).",
+    "center": [
+      -98.7318009,
+      20.1275717
+    ],
+    "zoom": 18.3,
+    "pitch": 55,
+    "bearing": 90,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "reloj-sur",
+    "title": "Reloj from south",
+    "description": "Clock tower close view, camera looking south (bearing 180).",
+    "center": [
+      -98.7318009,
+      20.1275717
+    ],
+    "zoom": 18.3,
+    "pitch": 55,
+    "bearing": 180,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "reloj-oeste",
+    "title": "Reloj from west",
+    "description": "Clock tower close view, camera looking west (bearing 270).",
+    "center": [
+      -98.7318009,
+      20.1275717
+    ],
+    "zoom": 18.3,
+    "pitch": 55,
+    "bearing": 270,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "calle-norte-saliente",
+    "title": "Street close north, facing away",
+    "description": "Street-level view at z20.1, pitch 70, off-centre north of the plaza and facing away (north).",
+    "center": [
+      -98.7314509,
+      20.1286517
+    ],
+    "zoom": 20.1,
+    "pitch": 70,
+    "bearing": 0,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "calle-este-saliente",
+    "title": "Street close east, facing away",
+    "description": "Street-level view at z20.25, pitch 70, off-centre east of the plaza and facing away (east).",
+    "center": [
+      -98.7306009,
+      20.1272717
+    ],
+    "zoom": 20.25,
+    "pitch": 70,
+    "bearing": 90,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "calle-sur-saliente",
+    "title": "Street close south, facing away",
+    "description": "Street-level view at z20.4, pitch 70, off-centre south of the plaza and facing away (south).",
+    "center": [
+      -98.7316009,
+      20.1264717
+    ],
+    "zoom": 20.4,
+    "pitch": 70,
+    "bearing": 180,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "calle-oeste-saliente",
+    "title": "Street close west, facing away",
+    "description": "Street-level view at z20.5, pitch 70, off-centre west of the plaza and facing away (west).",
+    "center": [
+      -98.7330009,
+      20.1278217
+    ],
+    "zoom": 20.5,
+    "pitch": 70,
+    "bearing": 270,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "plaza-constitucion-arboles",
+    "title": "Plaza de la Constitucion trees",
+    "description": "Plaza Independencia tree canopy cluster, centred on the OSM tree centroid.",
+    "center": [
+      -98.7320437,
+      20.1274953
+    ],
+    "zoom": 18.6,
+    "pitch": 45,
+    "bearing": 30,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "cristo-rey",
+    "title": "Cristo Rey",
+    "description": "Cristo Rey landmark on Cerro de Santa Apolonia, outside the 400 m district radius.",
+    "center": [
+      -98.7214,
+      20.1304
+    ],
+    "zoom": 18.0,
+    "pitch": 35,
+    "bearing": 0,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "aeropuerto",
+    "title": "Aeropuerto, pista y plataforma",
+    "description": "Aeropuerto, pista y plataforma",
+    "center": [
+      -98.7835,
+      20.0755
+    ],
+    "zoom": 16.4,
+    "pitch": 55,
+    "bearing": 35,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "plaza-toros",
+    "title": "Plaza de Toros Vicente Segura",
+    "description": "Plaza de Toros Vicente Segura",
+    "center": [
+      -98.78038,
+      20.06546
+    ],
+    "zoom": 18,
+    "pitch": 58,
+    "bearing": 30,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "escuela-canchas",
+    "title": "CBTis 8 con canchas",
+    "description": "CBTis 8 con canchas",
+    "center": [
+      -98.7406,
+      20.0842
+    ],
+    "zoom": 18.3,
+    "pitch": 60,
+    "bearing": 20,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "estadio",
+    "title": "Estadio Hidalgo",
+    "description": "Estadio Hidalgo",
+    "center": [
+      -98.7561866,
+      20.1051717
+    ],
+    "zoom": 17.8,
+    "pitch": 58,
+    "bearing": 20,
+    "projection": "3d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "movil-390x844",
+    "title": "Mobile 390x844",
+    "description": "Responsive mobile viewport at the Reloj Monumental.",
+    "center": [
+      -98.7318009,
+      20.1275717
+    ],
+    "zoom": 17.4,
+    "pitch": 50,
+    "bearing": -14,
+    "projection": "3d",
+    "mode": "fachadas",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  {
+    "id": "modo-2d",
+    "title": "2D mode",
+    "description": "Planar 2D mode with pitch 0 and bearing 0.",
+    "center": [
+      -98.7318009,
+      20.1275717
+    ],
+    "zoom": 17.2,
+    "pitch": 0,
+    "bearing": 0,
+    "projection": "2d",
+    "mode": "fachadas"
+  },
+  {
+    "id": "modo-alturas",
+    "title": "Alturas mode",
+    "description": "Height-colour mode at z15.9; Alturas deliberately disables the hero district layer, so this view stays below the z16 district assertion threshold.",
+    "center": [
+      -98.7318009,
+      20.1275717
+    ],
+    "zoom": 15.9,
+    "pitch": 45,
+    "bearing": -14,
+    "projection": "3d",
+    "mode": "alturas"
+  }
+]

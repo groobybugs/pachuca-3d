@@ -1,0 +1,25 @@
+{
+  "id": "pachuca",
+  "name": "Pachuca",
+  "state": "",
+  "kind": "atlas",
+  "center": [
+    -98.7525,
+    20.1175
+  ],
+  "summary": "",
+  "stats": {},
+  "engine": "MapLibre",
+  "live_url": "",
+  "repo_url": null,
+  "author": {
+    "name": "",
+    "handle": "@",
+    "github": "https://github.com/"
+  },
+  "data_sources": [
+    "Overture Maps"
+  ],
+  "license": "",
+  "status": "live"
+}

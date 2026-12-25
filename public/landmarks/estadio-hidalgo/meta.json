@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "estadio-hidalgo",
+  "name": "Estadio Hidalgo",
+  "city_id": "pachuca",
+  "center": [
+    -98.7561866,
+    20.1051717
+  ],
+  "heading_deg": 0,
+  "height_m": 26.0,
+  "height_source": "estimated",
+  "author": "Pachuca 3D (proyecto local)",
+  "license": "CC-BY-4.0",
+  "units": "m",
+  "up": "Y",
+  "base_y": 0,
+  "lod0": "lod0.glb",
+  "lod1": "lod1.glb",
+  "attributes": [
+    "NORMAL",
+    "_PANEL"
+  ],
+  "panels": {
+    "0": "concreto",
+    "1": "fachada",
+    "2": "asientos_azul",
+    "3": "asientos_blanco",
+    "4": "techo",
+    "5": "acero",
+    "6": "cesped",
+    "7": "piso"
+  },
+  "hide_ids": [
+    15847,
+    15850,
+    15851,
+    15852,
+    15853,
+    15854,
+    15855,
+    15856,
+    15857,
+    15862,
+    15863,
+    15864,
+    15866
+  ],
+  "osm_way_id": 473611576,
+  "source": "OpenStreetMap contributors (ODbL 1.0) via Overpass (base 2026-12-25T02:54:49Z), way 473611576; Overture Maps Foundation (ODbL) building footprints in public/data/city.pmtiles",
+  "attribution": "(c) OpenStreetMap contributors (ODbL); Overture Maps Foundation (ODbL)"
+}

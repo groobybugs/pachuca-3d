@@ -1,0 +1,101 @@
+[
+  {
+    "id": "reloj-monumental",
+    "name": "Reloj Monumental de Pachuca",
+    "center": [
+      -98.7318009,
+      20.1275717
+    ],
+    "description": "Torre neoclásica de cantera blanca en la Plaza Independencia, inaugurada el 15 de septiembre de 1910. Cuatro niveles y 40 m de altura publicada. La huella del edificio 81099 mide 12.67 m por lado y gira 24.34° en sentido horario respecto a los ejes cardinales; el modelo rota 24.34° desde el norte.",
+    "source": "https://es.wikipedia.org/wiki/Reloj_Monumental_de_Pachuca",
+    "model": true,
+    "height_m": 40,
+    "heading_deg": 24.34
+  },
+  {
+    "id": "cristo-rey",
+    "name": "Cristo Rey de Pachuca",
+    "center": [
+      -98.7214,
+      20.1304
+    ],
+    "description": "Estatua colosal de cantera en el cerro de Santa Apolonia. La ficha de Wikipedia registra 23 m de estatua, 10 m de base y 33 m de altura total.",
+    "source": "https://es.wikipedia.org/wiki/Cristo_Rey_de_Pachuca",
+    "model": true,
+    "height_m": 33
+  },
+  {
+    "id": "templo-san-francisco",
+    "name": "Templo y exconvento de San Francisco",
+    "center": [
+      -98.7311,
+      20.1211
+    ],
+    "description": "Templo y exconvento barroco, monumento histórico del INAH. La ficha no publica altura de torre ni de nave; solo punto de interés.",
+    "source": "https://es.wikipedia.org/wiki/Templo_y_exconvento_de_San_Francisco_(Pachuca)",
+    "model": false,
+    "height_m": null
+  },
+  {
+    "id": "teatro-hidalgo",
+    "name": "Teatro Hidalgo Bartolomé de Medina",
+    "center": [
+      -98.73557778,
+      20.12305278
+    ],
+    "description": "Teatro neoclásico abierto en 1957 en la Plaza Juárez. La ficha publica 453 localidades y deja la altura vacía.",
+    "source": "https://es.wikipedia.org/wiki/Teatro_Hidalgo_Bartolomé_de_Medina",
+    "model": false,
+    "height_m": null
+  },
+  {
+    "id": "palacio-municipal",
+    "name": "Palacio Municipal de Pachuca",
+    "center": [
+      -98.73,
+      20.12694444
+    ],
+    "description": "Antigua Casa Rule, sede del Ayuntamiento. La ficha publica 1307 m2 de superficie y no una altura.",
+    "source": "https://es.wikipedia.org/wiki/Palacio_Municipal_de_Pachuca",
+    "model": false,
+    "height_m": null
+  },
+  {
+    "id": "estadio-hidalgo",
+    "name": "Estadio Hidalgo",
+    "center": [
+      -98.7561866,
+      20.1051717
+    ],
+    "description": "Estadio de fútbol de Pachuca. Planta y orientación según OpenStreetMap; altura de 26 m estimada para el modelo, no publicada.",
+    "source": "https://www.openstreetmap.org/way/473611576",
+    "model": true,
+    "height_m": null,
+    "heading_deg": 0
+  },
+  {
+    "id": "plaza-toros-vicente-segura",
+    "name": "Plaza de Toros Vicente Segura",
+    "center": [
+      -98.7803791,
+      20.0654623
+    ],
+    "description": "Plaza de toros de Pachuca. Planta según OpenStreetMap; altura de 16.5 m estimada para el modelo, no publicada.",
+    "source": "https://www.openstreetmap.org/way/279586772",
+    "model": true,
+    "height_m": null,
+    "heading_deg": 0
+  },
+  {
+    "id": "aeropuerto-pachuca",
+    "name": "Aeropuerto Juan Guillermo Villasana",
+    "center": [
+      -98.7831,
+      20.0757
+    ],
+    "description": "Aeropuerto de aviación general de Pachuca (OACI MMPC), con pista 03/21 de asfalto. Pista, plataforma, hangares y helipuertos según OpenStreetMap. Los vuelos del mapa son una recreación, no tráfico real.",
+    "source": "https://www.openstreetmap.org/way/100215707",
+    "model": false,
+    "height_m": null
+  }
+]

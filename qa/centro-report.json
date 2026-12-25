@@ -1,0 +1,198 @@
+{
+  "schema": "pachuca-centro-report-v1",
+  "pass": true,
+  "inputs": {
+    "pmtiles": "public/data/city.pmtiles",
+    "output": "public/data/centro.json"
+  },
+  "origin": [
+    -98.7318009,
+    20.1275717
+  ],
+  "projection": {
+    "earth_radius_m": 6371008.8,
+    "method": "Web Mercator relative to origin, radius 6371008.8 m, scaled by cos(origin latitude)",
+    "east_formula": "R * radians(lon - lon0) * cos(lat0)",
+    "north_formula": "R * (ln(tan(pi/4 + lat/2)) - ln(tan(pi/4 + lat0/2))) * cos(lat0)",
+    "units": "local meters [east, north]"
+  },
+  "extraction": {
+    "zoom": 16,
+    "radius_m": 310.0,
+    "query_radius_m": 410.0,
+    "query_tiles": [
+      [
+        16,
+        14793,
+        29025
+      ],
+      [
+        16,
+        14793,
+        29026
+      ],
+      [
+        16,
+        14794,
+        29025
+      ],
+      [
+        16,
+        14794,
+        29026
+      ],
+      [
+        16,
+        14795,
+        29025
+      ],
+      [
+        16,
+        14795,
+        29026
+      ]
+    ],
+    "decoded_building_feature_instances": 4652,
+    "unique_building_ids_scanned": 4470,
+    "excluded_clock_id": 81099,
+    "clock_present_in_source": true,
+    "clock_center_local_m": [
+      0.029,
+      0.001
+    ],
+    "buildings_in_radius": 644,
+    "seam_merged_buildings": 45,
+    "merged_part_counts": {
+      "1": 599,
+      "2": 41,
+      "3": 3,
+      "5": 1
+    },
+    "multi_component_merged_ids": [],
+    "height_source_counts": {
+      "estimated": 30,
+      "floors": 1,
+      "google": 15,
+      "inegi": 354,
+      "measured": 244
+    },
+    "height_m": {
+      "count": 644,
+      "min": 2.0,
+      "median": 6.5,
+      "mean": 7.1769,
+      "p95": 13.0,
+      "max": 30.0
+    },
+    "footprint_area_m2": {
+      "count": 644,
+      "min": 2.1396,
+      "median": 211.3777,
+      "mean": 301.4974,
+      "p95": 966.01,
+      "max": 3433.8896
+    }
+  },
+  "plaza": {
+    "method": "convex hull of decoded z16 footway/pedestrian vertices within 25 m of origin (schematic central pedestrian core)",
+    "schematic": true,
+    "footway_radius_m": 25.0,
+    "input_vertex_count": 16,
+    "vertex_count": 7,
+    "area_m2": 1007.14,
+    "contains_origin": true,
+    "contains_clock_footprint": true,
+    "building_overlap_area_m2": 0.0,
+    "nearest_building_distance_m": 2.404,
+    "nearest_surrounding_road_centerline_m": 18.912
+  },
+  "trees": {
+    "count": 0,
+    "source_layer_present": false,
+    "pmtiles_layers": [
+      "buildings",
+      "parks",
+      "roads"
+    ],
+    "reason": "No trees layer in local city.pmtiles and no local OSM tree cache; fake trees not generated."
+  },
+  "invariants": {
+    "all_passed": true,
+    "checks": {
+      "top_level_keys": true,
+      "origin_exact": true,
+      "building_keys": true,
+      "ids_integer_unique_sorted": true,
+      "clock_81099_excluded": true,
+      "heights_positive_finite": true,
+      "sources_allowed": true,
+      "centroids_within_310m": true,
+      "footprints_inside_query_cover": true,
+      "rings_valid_have_3_plus_points": true,
+      "rings_no_duplicate_vertices": true,
+      "coordinates_finite": true,
+      "count_matches_independent_source": true,
+      "ids_match_independent_source": true,
+      "height_source_match_independent_source": true,
+      "center_error_vs_source_below_0_05m": true,
+      "plaza_single_valid_ring_no_closed_duplicate": true,
+      "plaza_contains_origin": true,
+      "plaza_avoids_buildings": true,
+      "trees_empty_list": true,
+      "trees_absent_locally": true
+    },
+    "max_output_abs_coordinate_m": [
+      318.45,
+      327.01
+    ],
+    "max_output_centroid_radius_m": 309.72
+  },
+  "qa": {
+    "independent": true,
+    "method": "Re-read centro.json and re-decode PMTiles: source footprints merged in EPSG:3857 meters, JSON centroids recomputed with pure-Python shoelace formula; compare in local meters.",
+    "source_building_count": 644,
+    "output_building_count": 644,
+    "count_match": true,
+    "ids_match": true,
+    "height_source_mismatches": 0,
+    "center_error_vs_source_m": {
+      "count": 644,
+      "min": 0.0001,
+      "median": 0.0027,
+      "mean": 0.0026,
+      "p95": 0.0047,
+      "max": 0.0061
+    },
+    "worst_center": {
+      "id": 81142,
+      "error_m": 0.0061
+    },
+    "footprint_area_relative_error_vs_scaled_source": {
+      "count": 644,
+      "min": 0.0003,
+      "median": 0.0025,
+      "mean": 0.0022,
+      "p95": 0.0025,
+      "max": 0.0026
+    },
+    "seam_part_center_offset_vs_merged_m": {
+      "count": 96,
+      "min": 0.0,
+      "median": 4.9634,
+      "mean": 7.0698,
+      "p95": 23.1002,
+      "max": 35.8275
+    },
+    "seam_part_count": 695,
+    "multi_part_buildings": 45
+  },
+  "coverage": {
+    "missing_buildings": [],
+    "notes": [
+      "All decoded building polygons with merged centroid within 310 m of origin are retained; none dropped except excluded clock id 81099.",
+      "Query tiles cover 410 m ground radius around origin; all output footprints lie inside covered tile bounds.",
+      "Plaza is schematic, derived from real decoded footway/pedestrian vertices; no fabricated survey precision.",
+      "Trees are empty because local PMTiles has no tree layer and no local OSM tree node data exists."
+    ]
+  }
+}

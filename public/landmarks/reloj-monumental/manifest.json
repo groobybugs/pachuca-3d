@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "reloj-monumental",
+  "name": "Reloj Monumental de Pachuca",
+  "city_id": "pachuca",
+  "center": [
+    -98.7318009,
+    20.1275717
+  ],
+  "height_m": 40,
+  "height_source": "https://www.mexicoescultura.com/recinto/65425/reloj-monumental.html",
+  "author": "Pachuca 3D (proyecto local)",
+  "license": "CC-BY-4.0",
+  "units": "m",
+  "up": "Y",
+  "base_y": 0,
+  "lod0": "lod0.glb",
+  "lod1": "lod1.glb",
+  "attributes": [
+    "NORMAL",
+    "_PANEL"
+  ],
+  "panels": {
+    "0": "piedra",
+    "1": "vidrio",
+    "2": "cobre",
+    "3": "marmol",
+    "4": "metal"
+  }
+}

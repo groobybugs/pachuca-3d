@@ -1,0 +1,108 @@
+{
+  "buildings": {
+    "buildings": 129146,
+    "source_breakdown": {
+      "estimated": 15280,
+      "inegi": 95143,
+      "google": 8866,
+      "measured": 9688,
+      "floors": 169
+    },
+    "osm_height_overrides": 9719,
+    "osm_levels_applied": 171,
+    "low_tags_corrected": 85
+  },
+  "roads": {
+    "roads": 17164,
+    "roads_origin": "osm_overpass_highway",
+    "wall_gap": {
+      "pieces": 95060,
+      "street_km": 1885.7,
+      "shifted_km": 391.8,
+      "narrowed_km": 651.2
+    }
+  },
+  "parks": {
+    "parks": 297,
+    "parks_osm": 274,
+    "parks_overture_added": 23
+  },
+  "tiles": {
+    "minzoom": 12,
+    "maxzoom": 16,
+    "tiles_written": 521,
+    "nonempty_tiles": 512,
+    "layer_feature_instances": {
+      "buildings": 421287,
+      "roads": 183074,
+      "parks": 1683
+    },
+    "max_tile_bytes_gz": 321396,
+    "max_tile_zxy": [
+      12,
+      924,
+      1814
+    ],
+    "zoom_tile_counts": {
+      "12": 6,
+      "13": 12,
+      "14": 30,
+      "15": 99,
+      "16": 374
+    },
+    "building_min_footprint_area_m2_by_zoom": {
+      "12": 600.0,
+      "13": 200.0
+    },
+    "building_instances_by_zoom": {
+      "12": 2868,
+      "13": 18454,
+      "14": 131340,
+      "15": 132793,
+      "16": 135832
+    },
+    "counts_note": "info.json counts are unique source features before tile clipping and z12/z13 LOD thinning; z14-z16 include all buildings.",
+    "archive_bytes": 10648357
+  },
+  "info": {
+    "bbox": [
+      -98.795,
+      20.05,
+      -98.71,
+      20.155
+    ],
+    "counts": {
+      "buildings": 129146,
+      "roads": 17164,
+      "parks": 297
+    },
+    "estimated_heights": 15280,
+    "sources": [
+      {
+        "name": "Overture Maps Foundation - Buildings and Base land_use (release 2026-12-16.0)",
+        "url": "https://docs.overturemaps.org/attribution/"
+      },
+      {
+        "name": "OpenStreetMap contributors - highways, leisure=park, height and building:levels via Overpass API",
+        "url": "https://www.openstreetmap.org/copyright"
+      },
+      {
+        "name": "INEGI, Modelos Digitales de Elevación tipo superficie y terreno 1.5 m, F14D81 (2025): alturas calculadas por este proyecto, no por INEGI",
+        "url": "https://www.inegi.org.mx/app/mapas/"
+      },
+      {
+        "name": "Google Open Buildings 2.5D Temporal, 2023 (CC BY 4.0 / ODbL 1.0)",
+        "url": "https://sites.research.google/gr/open-buildings/temporal/"
+      },
+      {
+        "name": "Copernicus DEM GLO-30 (N20 W099) via AWS Open Data",
+        "url": "https://registry.opendata.aws/copernicus-dem/"
+      }
+    ],
+    "dem": {
+      "minzoom": 10,
+      "maxzoom": 13
+    },
+    "attribution": "Buildings: Overture Maps Foundation (ODbL) and OpenStreetMap contributors (ODbL 1.0); Building heights: own calculation from INEGI elevation models (2025) and Google Open Buildings 2.5D Temporal (2023); Roads and parks: (c) OpenStreetMap contributors (ODbL 1.0), data via Overpass API; Elevation: Copernicus DEM GLO-30 (COP-DEM GLO-30 licence)."
+  }
+}

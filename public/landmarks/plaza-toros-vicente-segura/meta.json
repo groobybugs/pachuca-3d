@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "plaza-toros-vicente-segura",
+  "name": "Plaza de toros - Vicente Segura",
+  "city_id": "pachuca",
+  "center": [
+    -98.7803791,
+    20.0654623
+  ],
+  "heading_deg": 0,
+  "height_m": 16.5,
+  "height_source": "estimated",
+  "author": "Pachuca 3D (proyecto local)",
+  "license": "CC-BY-4.0",
+  "units": "m",
+  "up": "Y",
+  "base_y": 0,
+  "lod0": "lod0.glb",
+  "lod1": "lod1.glb",
+  "attributes": [
+    "NORMAL",
+    "_PANEL"
+  ],
+  "panels": {
+    "0": "concreto",
+    "1": "piedra",
+    "2": "asientos_rojo",
+    "3": "asientos_crema",
+    "4": "techo",
+    "5": "barrera_roja",
+    "6": "arena",
+    "7": "piso"
+  },
+  "hide_ids": [
+    106659,
+    106665,
+    106666,
+    106667
+  ],
+  "osm_way_id": 279586772,
+  "source": "OpenStreetMap contributors (ODbL 1.0) via Overpass, way 279586772 (pipeline/source/osm_lugares.json); layer buildings (Overture Maps Foundation ODbL) in public/data/city.pmtiles",
+  "attribution": "(c) OpenStreetMap contributors (ODbL); Overture Maps Foundation (ODbL)"
+}

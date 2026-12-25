@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "cristo-rey",
+  "name": "Cristo Rey de Pachuca",
+  "city_id": "pachuca",
+  "center": [
+    -98.7214,
+    20.1304
+  ],
+  "height_m": 33,
+  "height_source": "https://es.wikipedia.org/wiki/Cristo_Rey_de_Pachuca",
+  "author": "Pachuca 3D (proyecto local)",
+  "license": "CC-BY-4.0",
+  "units": "m",
+  "up": "Y",
+  "base_y": 0,
+  "lod0": "lod0.glb",
+  "lod1": "lod1.glb",
+  "attributes": [
+    "NORMAL",
+    "_PANEL"
+  ],
+  "panels": {
+    "0": "cantera"
+  }
+}

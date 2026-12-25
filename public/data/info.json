@@ -1,0 +1,41 @@
+{
+  "bbox": [
+    -98.795,
+    20.05,
+    -98.71,
+    20.155
+  ],
+  "counts": {
+    "buildings": 129146,
+    "roads": 17164,
+    "parks": 297
+  },
+  "estimated_heights": 15280,
+  "sources": [
+    {
+      "name": "Overture Maps Foundation - Buildings and Base land_use (release 2026-12-16.0)",
+      "url": "https://docs.overturemaps.org/attribution/"
+    },
+    {
+      "name": "OpenStreetMap contributors - highways, leisure=park, height and building:levels via Overpass API",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "name": "INEGI, Modelos Digitales de Elevación tipo superficie y terreno 1.5 m, F14D81 (2025): alturas calculadas por este proyecto, no por INEGI",
+      "url": "https://www.inegi.org.mx/app/mapas/"
+    },
+    {
+      "name": "Google Open Buildings 2.5D Temporal, 2023 (CC BY 4.0 / ODbL 1.0)",
+      "url": "https://sites.research.google/gr/open-buildings/temporal/"
+    },
+    {
+      "name": "Copernicus DEM GLO-30 (N20 W099) via AWS Open Data",
+      "url": "https://registry.opendata.aws/copernicus-dem/"
+    }
+  ],
+  "dem": {
+    "minzoom": 10,
+    "maxzoom": 13
+  },
+  "attribution": "Buildings: Overture Maps Foundation (ODbL) and OpenStreetMap contributors (ODbL 1.0); Building heights: own calculation from INEGI elevation models (2025) and Google Open Buildings 2.5D Temporal (2023); Roads and parks: (c) OpenStreetMap contributors (ODbL 1.0), data via Overpass API; Elevation: Copernicus DEM GLO-30 (COP-DEM GLO-30 licence)."
+}

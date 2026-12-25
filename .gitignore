@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.local
+.vite/
+.qa/
+.playwright-cli/
+pipeline/.cache/
+__pycache__/

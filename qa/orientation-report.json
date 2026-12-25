@@ -1,0 +1,853 @@
+{
+  "schema_version": 1,
+  "data_source": {
+    "pmtiles": "city.pmtiles",
+    "zoom": 16,
+    "crs_local": "Local ground ENU [east, north] relative to landmark.center with Mercator scale R*cos(lat0) on both axes",
+    "mvt_y_down": true,
+    "angle_convention": "angle_ccw_from_east_deg = atan2(dNorth, dEast); heading_deg is clockwise from north",
+    "corner_ornaments_note": "Footprint has 45 ring segments: 4 long wall stretches (~6.4-6.8 m) separated by clusters of short corner-ornament segments (~0.3-1.1 m, including 45 deg diagonals). Unweighted vertex averaging or 4theta mean over all vertices is pulled toward ornament angles; MRR and length-weighted histogram peak use the dominant wall directions."
+  },
+  "reloj_monumental": {
+    "landmark_index_center": [
+      -98.7318009,
+      20.1275717
+    ],
+    "building_feature_id": 81099,
+    "raw_occurrences_across_3x3_tiles": 1,
+    "deduplicated_matches": 1,
+    "properties": {
+      "h": 25.0,
+      "source": "measured"
+    },
+    "orientation": {
+      "mrr": {
+        "footprint_area_m2": 140.734,
+        "mrr_area_m2": 160.477,
+        "centroid_offset_e_m": 0.0285,
+        "centroid_offset_n_m": 0.0012,
+        "centroid_offset_dist_m": 0.0286,
+        "corners_e_n_m": [
+          [
+            3.2204,
+            -8.3702
+          ],
+          [
+            -8.3214,
+            -3.1489
+          ],
+          [
+            -3.1001,
+            8.393
+          ],
+          [
+            8.4417,
+            3.1717
+          ]
+        ],
+        "edges": [
+          {
+            "length_m": 12.6679,
+            "angle_ccw_from_east_deg": 155.6589
+          },
+          {
+            "length_m": 12.6679,
+            "angle_ccw_from_east_deg": 65.6589
+          },
+          {
+            "length_m": 12.6679,
+            "angle_ccw_from_east_deg": -24.3411
+          },
+          {
+            "length_m": 12.6679,
+            "angle_ccw_from_east_deg": -114.3411
+          }
+        ],
+        "side_min_m": 12.6679,
+        "side_max_m": 12.6679,
+        "side_mean_m": 12.6679,
+        "edges_ccw_from_east_deg": [
+          155.6589,
+          65.6589,
+          -24.3411,
+          -114.3411
+        ],
+        "signed_offset_ccw_from_cardinal_deg": -24.3411,
+        "heading_deg_clockwise_from_north": 24.3411
+      },
+      "edge_histogram_mod90": {
+        "segment_count": 45,
+        "perimeter_m": 47.906,
+        "bin_width_deg": 1.0,
+        "peak_bin_deg": [
+          65,
+          66
+        ],
+        "peak_bin_weight_m": 25.592,
+        "peak_bin_share_of_perimeter": 0.5342,
+        "inlier_band_deg": 3.0,
+        "inlier_length_m": 28.099,
+        "length_weighted_mean_mod90_deg": 65.2248,
+        "length_weighted_4theta_circular_mean_mod90_deg": 64.3055,
+        "signed_offset_ccw_from_cardinal_deg": -24.7752,
+        "heading_deg_clockwise_from_north": 24.7752,
+        "bins_5deg_weights_m": [
+          1.402,
+          0.853,
+          0.578,
+          0.0,
+          0.0,
+          1.254,
+          0.505,
+          0.701,
+          1.388,
+          0.793,
+          3.197,
+          2.527,
+          2.508,
+          25.592,
+          5.453,
+          1.156,
+          0.0,
+          0.0
+        ]
+      },
+      "longest_segments": [
+        {
+          "length_m": 6.4617,
+          "angle_ccw_from_east_deg": 155.6589,
+          "angle_mod90_deg": 65.6589
+        },
+        {
+          "length_m": 6.4617,
+          "angle_ccw_from_east_deg": 65.6589,
+          "angle_mod90_deg": 65.6589
+        },
+        {
+          "length_m": 6.3342,
+          "angle_ccw_from_east_deg": -24.8637,
+          "angle_mod90_deg": 65.1363
+        },
+        {
+          "length_m": 6.3342,
+          "angle_ccw_from_east_deg": -114.8637,
+          "angle_mod90_deg": 65.1363
+        },
+        {
+          "length_m": 1.0948,
+          "angle_ccw_from_east_deg": 140.1944,
+          "angle_mod90_deg": 50.1944
+        },
+        {
+          "length_m": 1.0205,
+          "angle_ccw_from_east_deg": -15.9454,
+          "angle_mod90_deg": 74.0546
+        },
+        {
+          "length_m": 0.8526,
+          "angle_ccw_from_east_deg": -170.5377,
+          "angle_mod90_deg": 9.4623
+        },
+        {
+          "length_m": 0.841,
+          "angle_ccw_from_east_deg": 90.0,
+          "angle_mod90_deg": 0.0
+        }
+      ],
+      "pixel_y_down_crosscheck_max_angle_diff_deg": 2.03e-07
+    },
+    "centroid_vs_model_center": {
+      "model_center_lonlat": [
+        -98.7318009,
+        20.1275717
+      ],
+      "glb_centered_in_xz": true,
+      "footprint_centroid_offset_e_m": 0.0285,
+      "footprint_centroid_offset_n_m": 0.0012,
+      "offset_distance_m": 0.0286,
+      "note": "GLB is symmetric in X and Z around (0,0), so model centre lands on landmark.center; footprint centroid is within ~0.03 m."
+    },
+    "plan_size_comparison": {
+      "footprint_mrr_side_m": 12.6679,
+      "model_published_plan_side_m": 12.94,
+      "model_base_plinth_span_m": 13.2,
+      "model_glb_overall_x_span_m": 14.16,
+      "model_glb_overall_z_span_m": 14.16,
+      "footprint_minus_published_side_m": -0.2721,
+      "note": "Footprint side (12.67 m) is close to published 12.94 m wall plan (diff ~0.27 m); GLB overall span 14.16 m includes projecting cornices/ornaments."
+    },
+    "model_plan_glb": {
+      "lod0": {
+        "file": "lod0.glb",
+        "min_xyz": [
+          -7.08,
+          0.0,
+          -7.08
+        ],
+        "max_xyz": [
+          7.08,
+          40.0,
+          7.08
+        ],
+        "overall_x_span_m": 14.16,
+        "overall_z_span_m": 14.16,
+        "base_y_lt_0_5_x_span_m": 13.2,
+        "base_y_lt_0_5_z_span_m": 13.2,
+        "centered_in_xz": true
+      },
+      "lod1": {
+        "file": "lod1.glb",
+        "min_xyz": [
+          -7.08,
+          0.0,
+          -7.08
+        ],
+        "max_xyz": [
+          7.08,
+          40.0,
+          7.08
+        ],
+        "overall_x_span_m": 14.16,
+        "overall_z_span_m": 14.16,
+        "base_y_lt_0_5_x_span_m": 13.2,
+        "base_y_lt_0_5_z_span_m": 13.2,
+        "centered_in_xz": true
+      }
+    },
+    "corner_fit_tests_half_side_6_47m": {
+      "heading_0_north_aligned": {
+        "heading_deg": 0.0,
+        "model_corners_enu_m": [
+          [
+            -6.47,
+            6.47
+          ],
+          [
+            6.47,
+            6.47
+          ],
+          [
+            6.47,
+            -6.47
+          ],
+          [
+            -6.47,
+            -6.47
+          ]
+        ],
+        "per_measured_corner_nearest_model_dist_m": [
+          3.7644,
+          3.8023,
+          3.88,
+          3.8427
+        ],
+        "max_error_m": 3.88,
+        "within_0_6m": false
+      },
+      "chosen_mrr_heading": {
+        "heading_deg": 24.34,
+        "model_corners_enu_m": [
+          [
+            -3.2283,
+            8.5615
+          ],
+          [
+            8.5615,
+            3.2283
+          ],
+          [
+            3.2283,
+            -8.5615
+          ],
+          [
+            -8.5615,
+            -3.2283
+          ]
+        ],
+        "per_measured_corner_nearest_model_dist_m": [
+          0.1915,
+          0.2529,
+          0.2118,
+          0.1325
+        ],
+        "max_error_m": 0.2529,
+        "within_0_6m": true
+      },
+      "independent_histogram_heading": {
+        "heading_deg": 24.78,
+        "model_corners_enu_m": [
+          [
+            -3.1625,
+            8.5861
+          ],
+          [
+            8.5861,
+            3.1625
+          ],
+          [
+            3.1625,
+            -8.5861
+          ],
+          [
+            -8.5861,
+            -3.1625
+          ]
+        ],
+        "per_measured_corner_nearest_model_dist_m": [
+          0.2235,
+          0.265,
+          0.2029,
+          0.1447
+        ],
+        "max_error_m": 0.265,
+        "within_0_6m": true
+      },
+      "opposite_sign_heading": {
+        "heading_deg": -24.34,
+        "model_corners_enu_m": [
+          [
+            -8.5615,
+            3.2283
+          ],
+          [
+            3.2283,
+            8.5615
+          ],
+          [
+            8.5615,
+            -3.2283
+          ],
+          [
+            -3.2283,
+            -8.5615
+          ]
+        ],
+        "per_measured_corner_nearest_model_dist_m": [
+          6.4515,
+          6.3817,
+          6.3306,
+          6.4011
+        ],
+        "max_error_m": 6.4515,
+        "within_0_6m": false
+      }
+    },
+    "chosen_heading_deg": 24.34,
+    "chosen_heading_basis": "MRR side orientation (heading_deg clockwise from north); cross-checked independently by length-weighted histogram peak modulo 90",
+    "cardinal_faces_claim_supported": false,
+    "square_modulo_90_ambiguity": "A square footprint is invariant under 90 deg rotations, so orientation is determined modulo 90 deg (heading 24.34, 114.34, 204.34, 294.34 produce indistinguishable square footprints). Clock faces and statues repeat every 90 deg in the model, so 24.34 deg fixes alignment with the plaza without claiming which of the four faces is a particular historical cardinal face.",
+    "context_streets_and_plaza": {
+      "nearest_streets_excluding_footways": [
+        {
+          "id": 3911,
+          "class": "busway",
+          "name": "Tuzobús Ruta troncal",
+          "min_dist_to_tower_m": 31.36,
+          "longest_segments": [
+            {
+              "length_m": 115.9,
+              "angle_ccw_from_east_deg": 74.13,
+              "angle_mod90_deg": 74.13,
+              "signed_offset_ccw_from_cardinal_deg": -15.87,
+              "dist_from_tower_m": 42.7
+            },
+            {
+              "length_m": 49.1,
+              "angle_ccw_from_east_deg": -116.27,
+              "angle_mod90_deg": 63.73,
+              "signed_offset_ccw_from_cardinal_deg": -26.27,
+              "dist_from_tower_m": 36.5
+            },
+            {
+              "length_m": 48.9,
+              "angle_ccw_from_east_deg": -120.46,
+              "angle_mod90_deg": 59.54,
+              "signed_offset_ccw_from_cardinal_deg": -30.46,
+              "dist_from_tower_m": 80.7
+            },
+            {
+              "length_m": 42.4,
+              "angle_ccw_from_east_deg": -116.48,
+              "angle_mod90_deg": 63.52,
+              "signed_offset_ccw_from_cardinal_deg": -26.48,
+              "dist_from_tower_m": 42.2
+            },
+            {
+              "length_m": 29.1,
+              "angle_ccw_from_east_deg": 70.61,
+              "angle_mod90_deg": 70.61,
+              "signed_offset_ccw_from_cardinal_deg": -19.39,
+              "dist_from_tower_m": 78.5
+            }
+          ]
+        },
+        {
+          "id": 4637,
+          "class": "tertiary",
+          "name": "Calle Ignacio José de Allende",
+          "min_dist_to_tower_m": 33.37,
+          "longest_segments": [
+            {
+              "length_m": 69.6,
+              "angle_ccw_from_east_deg": -116.15,
+              "angle_mod90_deg": 63.85,
+              "signed_offset_ccw_from_cardinal_deg": -26.15,
+              "dist_from_tower_m": 34.3
+            }
+          ]
+        },
+        {
+          "id": 4636,
+          "class": "tertiary",
+          "name": "Calle Mariano Matamoros",
+          "min_dist_to_tower_m": 34.02,
+          "longest_segments": [
+            {
+              "length_m": 130.2,
+              "angle_ccw_from_east_deg": 74.06,
+              "angle_mod90_deg": 74.06,
+              "signed_offset_ccw_from_cardinal_deg": -15.94,
+              "dist_from_tower_m": 53.6
+            }
+          ]
+        },
+        {
+          "id": 8176,
+          "class": "tertiary",
+          "name": "Calle Melchor Ocampo",
+          "min_dist_to_tower_m": 41.42,
+          "longest_segments": [
+            {
+              "length_m": 32.9,
+              "angle_ccw_from_east_deg": 169.7,
+              "angle_mod90_deg": 79.7,
+              "signed_offset_ccw_from_cardinal_deg": -10.3,
+              "dist_from_tower_m": 84.9
+            },
+            {
+              "length_m": 30.1,
+              "angle_ccw_from_east_deg": 168.17,
+              "angle_mod90_deg": 78.17,
+              "signed_offset_ccw_from_cardinal_deg": -11.83,
+              "dist_from_tower_m": 54.9
+            }
+          ]
+        },
+        {
+          "id": 8632,
+          "class": "tertiary",
+          "name": "Calle Ignacio José de Allende",
+          "min_dist_to_tower_m": 42.88,
+          "longest_segments": [
+            {
+              "length_m": 49.4,
+              "angle_ccw_from_east_deg": -121.08,
+              "angle_mod90_deg": 58.92,
+              "signed_offset_ccw_from_cardinal_deg": -31.08,
+              "dist_from_tower_m": 81.2
+            },
+            {
+              "length_m": 21.4,
+              "angle_ccw_from_east_deg": -116.9,
+              "angle_mod90_deg": 63.1,
+              "signed_offset_ccw_from_cardinal_deg": -26.9,
+              "dist_from_tower_m": 50.4
+            }
+          ]
+        },
+        {
+          "id": 2082,
+          "class": "residential",
+          "name": "Calle Juan C. Doria",
+          "min_dist_to_tower_m": 42.88,
+          "longest_segments": [
+            {
+              "length_m": 67.0,
+              "angle_ccw_from_east_deg": 164.22,
+              "angle_mod90_deg": 74.22,
+              "signed_offset_ccw_from_cardinal_deg": -15.78,
+              "dist_from_tower_m": 74.1
+            }
+          ]
+        }
+      ],
+      "plaza_paths_and_pedestrian_edges": [
+        {
+          "id": 10217,
+          "class": "footway",
+          "name": "",
+          "min_dist_to_tower_m": 13.13,
+          "longest_segments": [
+            {
+              "length_m": 31.8,
+              "angle_ccw_from_east_deg": -115.32,
+              "angle_mod90_deg": 64.68,
+              "signed_offset_ccw_from_cardinal_deg": -25.32,
+              "dist_from_tower_m": 13.4
+            },
+            {
+              "length_m": 18.2,
+              "angle_ccw_from_east_deg": 64.42,
+              "angle_mod90_deg": 64.42,
+              "signed_offset_ccw_from_cardinal_deg": -25.58,
+              "dist_from_tower_m": 16.0
+            },
+            {
+              "length_m": 13.4,
+              "angle_ccw_from_east_deg": -26.03,
+              "angle_mod90_deg": 63.97,
+              "signed_offset_ccw_from_cardinal_deg": -26.03,
+              "dist_from_tower_m": 14.7
+            },
+            {
+              "length_m": 13.3,
+              "angle_ccw_from_east_deg": -24.94,
+              "angle_mod90_deg": 65.06,
+              "signed_offset_ccw_from_cardinal_deg": -24.94,
+              "dist_from_tower_m": 14.9
+            },
+            {
+              "length_m": 12.4,
+              "angle_ccw_from_east_deg": 64.59,
+              "angle_mod90_deg": 64.59,
+              "signed_offset_ccw_from_cardinal_deg": -25.41,
+              "dist_from_tower_m": 15.3
+            }
+          ]
+        },
+        {
+          "id": 10224,
+          "class": "footway",
+          "name": "",
+          "min_dist_to_tower_m": 13.62,
+          "longest_segments": [
+            {
+              "length_m": 14.9,
+              "angle_ccw_from_east_deg": -26.32,
+              "angle_mod90_deg": 63.68,
+              "signed_offset_ccw_from_cardinal_deg": -26.32,
+              "dist_from_tower_m": 21.0
+            }
+          ]
+        },
+        {
+          "id": 10226,
+          "class": "footway",
+          "name": "",
+          "min_dist_to_tower_m": 16.41,
+          "longest_segments": [
+            {
+              "length_m": 30.2,
+              "angle_ccw_from_east_deg": 65.58,
+              "angle_mod90_deg": 65.58,
+              "signed_offset_ccw_from_cardinal_deg": -24.42,
+              "dist_from_tower_m": 29.8
+            }
+          ]
+        },
+        {
+          "id": 4630,
+          "class": "footway",
+          "name": "",
+          "min_dist_to_tower_m": 18.1,
+          "longest_segments": [
+            {
+              "length_m": 22.6,
+              "angle_ccw_from_east_deg": -27.36,
+              "angle_mod90_deg": 62.64,
+              "signed_offset_ccw_from_cardinal_deg": -27.36,
+              "dist_from_tower_m": 23.4
+            },
+            {
+              "length_m": 16.6,
+              "angle_ccw_from_east_deg": -28.3,
+              "angle_mod90_deg": 61.7,
+              "signed_offset_ccw_from_cardinal_deg": -28.3,
+              "dist_from_tower_m": 18.6
+            }
+          ]
+        },
+        {
+          "id": 10222,
+          "class": "footway",
+          "name": "",
+          "min_dist_to_tower_m": 18.55,
+          "longest_segments": [
+            {
+              "length_m": 12.8,
+              "angle_ccw_from_east_deg": -24.6,
+              "angle_mod90_deg": 65.4,
+              "signed_offset_ccw_from_cardinal_deg": -24.6,
+              "dist_from_tower_m": 23.6
+            }
+          ]
+        },
+        {
+          "id": 10225,
+          "class": "footway",
+          "name": "",
+          "min_dist_to_tower_m": 18.93,
+          "longest_segments": [
+            {
+              "length_m": 30.2,
+              "angle_ccw_from_east_deg": 64.39,
+              "angle_mod90_deg": 64.39,
+              "signed_offset_ccw_from_cardinal_deg": -25.61,
+              "dist_from_tower_m": 31.3
+            }
+          ]
+        },
+        {
+          "id": 10207,
+          "class": "pedestrian",
+          "name": "",
+          "min_dist_to_tower_m": 25.91,
+          "longest_segments": [
+            {
+              "length_m": 12.4,
+              "angle_ccw_from_east_deg": 152.27,
+              "angle_mod90_deg": 62.27,
+              "signed_offset_ccw_from_cardinal_deg": -27.73,
+              "dist_from_tower_m": 27.4
+            },
+            {
+              "length_m": 11.1,
+              "angle_ccw_from_east_deg": -117.86,
+              "angle_mod90_deg": 62.14,
+              "signed_offset_ccw_from_cardinal_deg": -27.86,
+              "dist_from_tower_m": 35.0
+            },
+            {
+              "length_m": 10.7,
+              "angle_ccw_from_east_deg": -27.24,
+              "angle_mod90_deg": 62.76,
+              "signed_offset_ccw_from_cardinal_deg": -27.24,
+              "dist_from_tower_m": 28.8
+            },
+            {
+              "length_m": 9.3,
+              "angle_ccw_from_east_deg": 62.28,
+              "angle_mod90_deg": 62.28,
+              "signed_offset_ccw_from_cardinal_deg": -27.72,
+              "dist_from_tower_m": 35.1
+            }
+          ]
+        },
+        {
+          "id": 4631,
+          "class": "footway",
+          "name": "",
+          "min_dist_to_tower_m": 26.16,
+          "longest_segments": [
+            {
+              "length_m": 44.8,
+              "angle_ccw_from_east_deg": 151.99,
+              "angle_mod90_deg": 61.99,
+              "signed_offset_ccw_from_cardinal_deg": -28.01,
+              "dist_from_tower_m": 63.3
+            },
+            {
+              "length_m": 24.1,
+              "angle_ccw_from_east_deg": 63.73,
+              "angle_mod90_deg": 63.73,
+              "signed_offset_ccw_from_cardinal_deg": -26.27,
+              "dist_from_tower_m": 54.2
+            },
+            {
+              "length_m": 20.9,
+              "angle_ccw_from_east_deg": 63.26,
+              "angle_mod90_deg": 63.26,
+              "signed_offset_ccw_from_cardinal_deg": -26.74,
+              "dist_from_tower_m": 34.1
+            }
+          ]
+        }
+      ],
+      "plaza_pedestrian_segment_summary": {
+        "segments_ge_8m_within_55m_count": 54,
+        "cluster_near_ew_axis": {
+          "count": 19,
+          "total_length_m": 404.8,
+          "mean_angle_ccw_from_east_mod180_deg": -26.57,
+          "equivalent_heading_offset_from_cardinal_deg": 26.57
+        },
+        "cluster_near_ns_axis": {
+          "count": 23,
+          "total_length_m": 641.8,
+          "mean_angle_ccw_from_east_mod180_deg": 63.29,
+          "equivalent_heading_offset_from_cardinal_deg": 26.71
+        }
+      },
+      "nearest_parks_layer_polygons": [
+        {
+          "id": 41,
+          "name": "Plaza de la Constitución",
+          "dist_to_tower_m": 155.97
+        },
+        {
+          "id": 75,
+          "name": "Jardín de los Niños Héroes",
+          "dist_to_tower_m": 254.68
+        },
+        {
+          "id": 54,
+          "name": "Plaza Huasteca Nicandro Castillo",
+          "dist_to_tower_m": 265.87
+        },
+        {
+          "id": 2,
+          "name": "Jardín del Arte",
+          "dist_to_tower_m": 574.18
+        },
+        {
+          "id": 2,
+          "name": "Jardín del Arte",
+          "dist_to_tower_m": 576.12
+        }
+      ],
+      "note": "No Plaza Independencia polygon exists in z16 parks layer (nearest named park polygon is Plaza de la Constitucion at ~156 m). Plaza context comes from roads class=pedestrian/footway edges around the tower."
+    }
+  },
+  "cristo_rey": {
+    "query_center_lonlat": [
+      -98.7214,
+      20.1304
+    ],
+    "search_radius_m": 200.0,
+    "building_footprints_within_radius": 18,
+    "footprint_at_or_containing_index_point": false,
+    "nearest_footprints": [
+      {
+        "feature_id": 81936,
+        "properties": {
+          "h": 3.0,
+          "source": "estimated"
+        },
+        "min_distance_from_index_point_m": 37.18,
+        "centroid_offset_e_m": -37.47,
+        "centroid_offset_n_m": -12.85,
+        "centroid_distance_from_index_point_m": 39.61,
+        "area_m2": 19.59,
+        "mrr_side_lengths_m": [
+          3.7323,
+          5.2597
+        ],
+        "mrr_edges_ccw_from_east_deg": [
+          124.1145,
+          34.1145,
+          -55.8855,
+          -145.8855
+        ]
+      },
+      {
+        "feature_id": 81937,
+        "properties": {
+          "h": 3.0,
+          "source": "estimated"
+        },
+        "min_distance_from_index_point_m": 44.6,
+        "centroid_offset_e_m": -46.48,
+        "centroid_offset_n_m": -29.06,
+        "centroid_distance_from_index_point_m": 54.82,
+        "area_m2": 193.37,
+        "mrr_side_lengths_m": [
+          10.2335,
+          19.0384
+        ],
+        "mrr_edges_ccw_from_east_deg": [
+          166.5348,
+          76.5348,
+          -13.4652,
+          -103.4652
+        ]
+      },
+      {
+        "feature_id": 81933,
+        "properties": {
+          "h": 3.0,
+          "source": "estimated"
+        },
+        "min_distance_from_index_point_m": 63.22,
+        "centroid_offset_e_m": -66.14,
+        "centroid_offset_n_m": 1.38,
+        "centroid_distance_from_index_point_m": 66.15,
+        "area_m2": 14.85,
+        "mrr_side_lengths_m": [
+          2.7925,
+          5.3634
+        ],
+        "mrr_edges_ccw_from_east_deg": [
+          161.5651,
+          71.5651,
+          -18.4349,
+          -108.4349
+        ]
+      },
+      {
+        "feature_id": 81934,
+        "properties": {
+          "h": 3.0,
+          "source": "estimated"
+        },
+        "min_distance_from_index_point_m": 63.71,
+        "centroid_offset_e_m": -66.85,
+        "centroid_offset_n_m": -7.42,
+        "centroid_distance_from_index_point_m": 67.26,
+        "area_m2": 24.95,
+        "mrr_side_lengths_m": [
+          4.6658,
+          5.4828
+        ],
+        "mrr_edges_ccw_from_east_deg": [
+          -122.7352,
+          147.2648,
+          57.2648,
+          -32.7352
+        ]
+      },
+      {
+        "feature_id": 81935,
+        "properties": {
+          "h": 3.0,
+          "source": "estimated"
+        },
+        "min_distance_from_index_point_m": 68.24,
+        "centroid_offset_e_m": -70.48,
+        "centroid_offset_n_m": -13.13,
+        "centroid_distance_from_index_point_m": 71.69,
+        "area_m2": 10.73,
+        "mrr_side_lengths_m": [
+          1.205,
+          8.9469
+        ],
+        "mrr_edges_ccw_from_east_deg": [
+          -123.4399,
+          146.5601,
+          56.5601,
+          -33.4399
+        ]
+      }
+    ],
+    "heading_deg": 0,
+    "orientation_status": "unknown",
+    "conclusion": "No monument/pedestal footprint exists at the index coordinate in z16 tiles. Nearest building footprint is an estimated h=3 m small structure tens of metres away, not identifiable as Cristo Rey and unable to establish statue facing. Leave heading_deg at default 0 (unknown, not invented).",
+    "glb_plan_bounds_lod0": {
+      "file": "lod0.glb",
+      "min_xyz": [
+        -5.2,
+        0.0,
+        -4.0
+      ],
+      "max_xyz": [
+        5.2,
+        33.0,
+        4.0
+      ],
+      "overall_x_span_m": 10.4,
+      "overall_z_span_m": 8.0,
+      "base_y_lt_0_5_x_span_m": 8.0,
+      "base_y_lt_0_5_z_span_m": 8.0,
+      "centered_in_xz": true
+    }
+  }
+}

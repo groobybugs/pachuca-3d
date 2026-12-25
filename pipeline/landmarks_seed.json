@@ -1,0 +1,14 @@
+[
+  {
+    "id": "reloj-monumental",
+    "name": "Reloj Monumental de Pachuca",
+    "center": [
+      -98.7318009,
+      20.1275717
+    ],
+    "description": "El Reloj Monumental de Pachuca, también comúnmente conocido con el nombre de Reloj de Pachuca, es un reloj de torre ubicado en la ciudad de Pachuca de Soto, en el estado de Hidalgo, México. Altura documentada: 40 m.",
+    "source": "https://es.wikipedia.org/wiki/Reloj_Monumental_de_Pachuca",
+    "model": false,
+    "height_m": 40.0
+  }
+]
