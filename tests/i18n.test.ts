@@ -56,21 +56,25 @@ describe('i18n · catálogos ES · NAH (nhe) · EN · PT', () => {
     expect(normalizeLocale('')).toBeNull();
   });
 
-  it('cambia idioma y resuelve interpolaciones', () => {
+  it('cambia idioma bajo demanda y resuelve interpolaciones', async () => {
     const prev = getLocale();
     try {
-      setLocale('nhe', { syncUrl: false, persist: false });
+      await setLocale('es', { syncUrl: false, persist: false });
+      expect(getLocale()).toBe('es');
+      expect(t('legend.toggle')).toBe('Leyenda');
+
+      await setLocale('nhe', { syncUrl: false, persist: false });
       expect(getLocale()).toBe('nhe');
       expect(t('legend.heightsShare', { share: 12 })).toContain('12');
 
-      setLocale('en', { syncUrl: false, persist: false });
+      await setLocale('en', { syncUrl: false, persist: false });
       expect(t('places.title')).toBe('Places');
       expect(t('detail.height', { height: '40 m' })).toBe('Height: 40 m');
 
-      setLocale('pt', { syncUrl: false, persist: false });
+      await setLocale('pt', { syncUrl: false, persist: false });
       expect(t('legend.toggle')).toBe('Legenda');
     } finally {
-      setLocale(prev, { syncUrl: false, persist: false });
+      await setLocale(prev, { syncUrl: false, persist: false });
     }
   });
 });

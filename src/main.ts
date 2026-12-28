@@ -18,6 +18,7 @@ import {
   getLocale,
   getLocaleMeta,
   initLocale,
+  isLocaleLoaded,
   normalizeLocale,
   onLocaleChange,
   renderTemplateNodes,
@@ -164,7 +165,7 @@ langToggle.addEventListener('click', () => {
 for (const opt of langOptions) {
   opt.addEventListener('click', () => {
     const code = normalizeLocale(opt.dataset.lang);
-    if (code) setLocale(code);
+    if (code) void setLocale(code);
     setLangMenuOpen(false);
     langToggle.focus();
   });
@@ -666,6 +667,10 @@ btnVida.addEventListener('click', () => applyVidaState(!vidaEnabled));
 function applyTranslations(): void {
   const locale = getLocale();
   document.documentElement.lang = locale;
+  if (!isLocaleLoaded(locale)) {
+    syncLangSwitcher(locale);
+    return;
+  }
   document.title = t('meta.title');
   if (metaDescEl) metaDescEl.content = t('meta.description');
 

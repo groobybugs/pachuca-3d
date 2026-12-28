@@ -1,10 +1,8 @@
-import es from './es.json';
-import nhe from './nhe.json';
-import en from './en.json';
-import pt from './pt.json';
+import type es from './es.json';
 
 export type Locale = 'es' | 'nhe' | 'en' | 'pt';
 export type MessageKey = keyof typeof es;
+type MessageDict = Record<MessageKey, string>;
 
 export interface LocaleMeta {
   code: Locale;
@@ -23,12 +21,41 @@ export const SUPPORTED_LOCALES: readonly LocaleMeta[] = [
 export const DEFAULT_LOCALE: Locale = 'es';
 export const STORAGE_KEY = 'pachuca3d-lang';
 
-const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
-  es,
-  nhe: nhe as Record<MessageKey, string>,
-  en: en as Record<MessageKey, string>,
-  pt: pt as Record<MessageKey, string>,
+const MESSAGES: Partial<Record<Locale, MessageDict>> = {};
+
+const LOCALE_LOADERS: Record<Locale, () => Promise<{ default: MessageDict }>> = {
+  es: () => import('./es.json') as Promise<{ default: MessageDict }>,
+  nhe: () => import('./nhe.json') as Promise<{ default: MessageDict }>,
+  en: () => import('./en.json') as Promise<{ default: MessageDict }>,
+  pt: () => import('./pt.json') as Promise<{ default: MessageDict }>,
 };
+
+const pendingLoads = new Map<Locale, Promise<MessageDict>>();
+
+export function isLocaleLoaded(locale: Locale = currentLocale): boolean {
+  return Boolean(MESSAGES[locale]);
+}
+
+export function loadLocaleCatalog(locale: Locale): Promise<MessageDict> {
+  const cached = MESSAGES[locale];
+  if (cached) return Promise.resolve(cached);
+  const inflight = pendingLoads.get(locale);
+  if (inflight) return inflight;
+  const loader = LOCALE_LOADERS[locale];
+  const promise = loader()
+    .then((mod) => {
+      const dict = mod.default;
+      MESSAGES[locale] = dict;
+      pendingLoads.delete(locale);
+      return dict;
+    })
+    .catch((err) => {
+      pendingLoads.delete(locale);
+      throw err;
+    });
+  pendingLoads.set(locale, promise);
+  return promise;
+}
 
 const LOCALE_META_MAP: Record<Locale, LocaleMeta> = {
   es: SUPPORTED_LOCALES[0],
@@ -67,6 +94,7 @@ function readStoredLocale(): Locale | null {
 }
 
 let currentLocale: Locale = readUrlLocale() ?? readStoredLocale() ?? DEFAULT_LOCALE;
+let requestSeq = 0;
 const listeners = new Set<(locale: Locale) => void>();
 
 export function getLocale(): Locale {
@@ -77,10 +105,13 @@ export function getLocaleMeta(locale: Locale = currentLocale): LocaleMeta {
   return LOCALE_META_MAP[locale];
 }
 
-export function setLocale(next: Locale, options?: { syncUrl?: boolean; persist?: boolean }): void {
+function applyLocaleState(
+  next: Locale,
+  options?: { syncUrl?: boolean; persist?: boolean; forceNotify?: boolean },
+): void {
   const syncUrl = options?.syncUrl ?? true;
   const persist = options?.persist ?? true;
-  const changed = next !== currentLocale;
+  const changed = next !== currentLocale || Boolean(options?.forceNotify);
   currentLocale = next;
 
   if (typeof document !== 'undefined') {
@@ -110,10 +141,27 @@ export function setLocale(next: Locale, options?: { syncUrl?: boolean; persist?:
   }
 }
 
+export async function setLocale(
+  next: Locale,
+  options?: { syncUrl?: boolean; persist?: boolean },
+): Promise<void> {
+  const seq = ++requestSeq;
+  if (!MESSAGES[next]) {
+    try {
+      await loadLocaleCatalog(next);
+    } catch {
+      return;
+    }
+    if (seq !== requestSeq) return;
+  }
+  applyLocaleState(next, options);
+}
+
 export function initLocale(): Locale {
   const fromUrl = readUrlLocale();
   const fromStorage = readStoredLocale();
   const resolved = fromUrl ?? fromStorage ?? DEFAULT_LOCALE;
+  const seq = ++requestSeq;
   currentLocale = resolved;
   if (typeof document !== 'undefined') {
     document.documentElement.lang = resolved;
@@ -125,6 +173,14 @@ export function initLocale(): Locale {
       // Ignorar si almacenamiento local no está disponible.
     }
   }
+  if (!MESSAGES[resolved]) {
+    void loadLocaleCatalog(resolved)
+      .then(() => {
+        if (seq !== requestSeq) return;
+        for (const fn of listeners) fn(resolved);
+      })
+      .catch(() => undefined);
+  }
   return resolved;
 }
 
@@ -134,8 +190,8 @@ export function onLocaleChange(fn: (locale: Locale) => void): () => void {
 }
 
 export function t(key: MessageKey, params?: Record<string, string | number>): string {
-  const dict = MESSAGES[currentLocale] ?? es;
-  let text = dict[key] ?? es[key] ?? key;
+  const dict = MESSAGES[currentLocale] ?? MESSAGES.es;
+  let text = dict?.[key] ?? MESSAGES.es?.[key] ?? key;
   if (params) {
     for (const [k, v] of Object.entries(params)) {
       text = text.replaceAll(`{${k}}`, String(v));

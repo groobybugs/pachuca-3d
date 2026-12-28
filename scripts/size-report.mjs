@@ -7,7 +7,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const KB = 1024;
-const BUDGET_INITIAL_JS = 340 * KB;
+const BUDGET_INITIAL_JS = 330 * KB;
 const BUDGET_GLB = 250 * KB;
 const BUDGET_FIRST_VIEW = Math.round(1.2 * 1024 * KB);
 
