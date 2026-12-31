@@ -8,7 +8,7 @@ base OSM `2026-12-25T02:54:49Z`).
 
 - `pipeline/build_places.py` — generador reproducible:
   `python3 -B pipeline/build_places.py`
-- `public/data/lugares.json` — GeoJSON `FeatureCollection` de puntos (367 lugares, ~12.9 KB gzip, límite 60 KB).
+- `public/data/lugares.json` — GeoJSON `FeatureCollection` de puntos (439 lugares, ~15 KB gzip, límite 60 KB).
   Atribución: `© OpenStreetMap contributors (ODbL 1.0), datos vía Overpass API`, licencia `ODbL-1.0`,
   `timestamp_osm_base: 2026-12-25T02:54:49Z`, `counts` por categoría y `total`.
 - `src/places.ts` — `installPlaces(map, options?)`, `setPlacesVisible(map, visible)` y definiciones de capas.
@@ -23,24 +23,27 @@ Cada elemento OSM recibe **una sola** categoría siguiendo este orden de priorid
 
 | `cat` | Tags OSM aceptados | Lugares en `lugares.json` |
 |---|---|---:|
-| `mall` | `shop=mall`, `shop=department_store` | 28 |
-| `supermarket` | `shop=supermarket` | 21 |
-| `market` | `amenity=marketplace` | 16 |
-| `hospital` | `amenity=hospital` | 18 |
-| `school` | `amenity=school` | 107 |
-| `university` | `amenity=university`, `amenity=college` | 20 |
+| `mall` | `shop=mall`, `shop=department_store` | 34 |
+| `supermarket` | `shop=supermarket` | 23 |
+| `market` | `amenity=marketplace` | 17 |
+| `hospital` | `amenity=hospital` | 25 |
+| `school` | `amenity=school` | 121 |
+| `university` | `amenity=university`, `amenity=college` | 28 |
 | `theatre` | `amenity=theatre`, `amenity=cinema` | 12 |
-| `museum` | `tourism=museum` | 8 |
-| `church` | `amenity=place_of_worship` | 35 |
-| `stadium` | `leisure=stadium` | 2 |
-| `square` | `place=square`; también `leisure=park` con nombre que contiene `plaza`, `jardín`/`jardin` o `zócalo`/`zocalo` | 12 |
+| `museum` | `tourism=museum` | 10 |
+| `church` | `amenity=place_of_worship` | 37 |
+| `stadium` | `leisure=stadium` | 3 |
+| `square` | `place=square`; también `leisure=park` con nombre que contiene `plaza`, `jardín`/`jardin` o `zócalo`/`zocalo` | 14 |
 | `government` | `amenity=townhall`, `amenity=courthouse`, `office=government` | 3 |
-| `station` | `amenity=bus_station`, `railway=station`, `railway=halt`, `public_transport=station` | 1 |
-| `fuel` | `amenity=fuel` (incluye sin `name`) | 32 |
-| `monument` | `historic=monument`, `historic=memorial` | 24 |
-| `hotel` | `tourism=hotel` | 25 |
+| `station` | `amenity=bus_station`, `railway=station`, `railway=halt`, `public_transport=station` | 3 |
+| `fuel` | `amenity=fuel` (incluye sin `name`) | 46 |
+| `monument` | `historic=monument`, `historic=memorial` | 32 |
+| `hotel` | `tourism=hotel` | 28 |
 | `library` | `amenity=library` | 3 |
-| **Total** | | **367** |
+| **Total** | | **439** |
+
+`EXTRA_PLACES` agrega por id de OSM cinco lugares conocidos que estas reglas no reconocen: Macromural Palmitas,
+Torre de Posgrado, Fototeca Nacional, Cajas Reales y Antiguo Palacio de Gobierno.
 
 Notas de fidelidad a los datos reales:
 

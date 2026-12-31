@@ -206,6 +206,19 @@ describe('public/data/lugares.json · lugares reales OSM por categoría', () => 
     }
   });
 
+  it('incluye los lugares agregados por id de OSM', () => {
+    const porId = new Map(lugares.features.map((f) => [f.properties.id, f.properties]));
+    for (const [id, name, cat] of [
+      ['n8252453517', 'Macromural Palmitas', 'monument'],
+      ['w994961489', 'Torre de Posgrado', 'university'],
+      ['w1080642470', 'Fototeca Nacional', 'museum'],
+      ['r12909165', 'Cajas Reales', 'monument'],
+      ['r12909166', 'Antiguo Palacio de Gobierno', 'monument'],
+    ]) {
+      expect(porId.get(id)).toMatchObject({ name, cat });
+    }
+  });
+
   it('coordenadas Point dentro del bbox de la ciudad', () => {
     const [w, s, e, n] = PILOT_BBOX;
     for (const f of lugares.features) {

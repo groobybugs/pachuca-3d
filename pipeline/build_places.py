@@ -70,6 +70,15 @@ CATEGORY_PRIORITY = {
     "fuel": 170,
 }
 
+# Named landmarks whose OSM tags match no rule in classify(), by (type, id).
+EXTRA_PLACES = {
+    ("node", 8252453517): "monument",  # Macromural Palmitas
+    ("way", 994961489): "university",  # Torre de Posgrado
+    ("way", 1080642470): "museum",  # Fototeca Nacional
+    ("relation", 12909165): "monument",  # Cajas Reales
+    ("relation", 12909166): "monument",  # Antiguo Palacio de Gobierno
+}
+
 
 def classify(tags: dict) -> str | None:
     shop = tags.get("shop")
@@ -194,7 +203,7 @@ def build() -> dict:
     type_order = {"node": 0, "way": 1, "relation": 2}
     for el in elements:
         tags = el.get("tags") or {}
-        cat = classify(tags)
+        cat = classify(tags) or EXTRA_PLACES.get((el.get("type"), el.get("id")))
         if not cat:
             stats["unclassified_or_unnamed_dropped"] += 1
             continue
