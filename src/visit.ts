@@ -92,42 +92,55 @@ function ask(): void {
   button.focus();
 }
 
-// Lo que está abierto, de abajo hacia arriba. Cada cosa tiene un paso en el historial.
+// Lo que está abierto, de abajo hacia arriba, y cuántos pasos lleva agregados al historial.
 const shown: Array<() => void> = [];
-// Cuántos pasos había al agregar el último. Si hay más, alguien tocó un enlace de la página, no Atrás.
-let length = 0;
-let leaving = 0;
+let steps = 0;
+// A cuántos pasos vamos a quedar si estamos quitando alguno, y si falta acomodarlos.
+let going: number | null = null;
+let waiting = false;
+
+/** Agrega o quita los pasos que hagan falta. Lo que cambia en un mismo instante se cuenta junto. */
+function settle(): void {
+  waiting = false;
+  if (going !== null) return;
+  for (; steps < shown.length; steps++) {
+    // Cada paso lleva anotado cuántas cosas quedan abiertas al volver a él.
+    history.replaceState({ ...history.state, shown: steps }, '');
+    history.pushState(null, '');
+  }
+  if (steps === shown.length) return;
+  going = shown.length;
+  history.go(going - steps);
+}
 
 /**
  * Hace que Atrás cierre una ficha o un panel. Regresa una función: llámala con true cada vez que se muestre y con
- * false cada vez que se esconda. Repetirla no hace nada.
+ * false cada vez que se esconda. Repetirla no hace nada, y cambiar una cosa por otra no agrega pasos.
  */
 export function closeWithBack(close: () => void): (open: boolean) => void {
   return (open) => {
     const place = shown.indexOf(close);
-    if (open && place < 0) {
-      shown.push(close);
-      history.pushState({ ...history.state, shown: shown.length }, '');
-      length = history.length;
-    }
-    // Si se cerró con Atrás, su paso ya no está.
-    if (open || place < 0) return;
-    shown.splice(place, 1);
-    // A veces se cierran varias cosas a la vez. Sus pasos se dan juntos.
-    if (!leaving++) queueMicrotask(() => history.go(-leaving));
+    if (open === place >= 0) return;
+    if (open) shown.push(close);
+    else shown.splice(place, 1);
+    if (!waiting) queueMicrotask(settle);
+    waiting = true;
   };
 }
 
 if (typeof window !== 'undefined') {
-  // Al volver a cargar la página ya no hay nada abierto, pero el historial lo recuerda.
-  if (history.state?.shown) history.replaceState({ ...history.state, shown: 0 }, '');
   window.addEventListener('popstate', ({ state }: PopStateEvent) => {
-    if (leaving) {
-      leaving = 0;
+    if (going !== null) {
+      steps = going;
+      going = null;
+      // Mientras tanto se pudo abrir otra cosa.
+      settle();
       return;
     }
-    if (!shown.length || history.length > length) return;
-    const steps: number = state?.shown ?? 0;
-    while (shown.length > steps) shown.pop()!();
+    // Un paso sin nota no es de aquí: es un enlace de la página.
+    const left: number = state?.shown ?? shown.length;
+    if (shown.length <= left) return;
+    steps = left;
+    for (const close of shown.splice(left).reverse()) close();
   });
 }

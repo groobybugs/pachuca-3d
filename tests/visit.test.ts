@@ -38,6 +38,11 @@ function openPage(storage = new Map<string, string>()) {
     storage, reload, map: map as unknown as MaplibreMap & { jumpTo: typeof map.jumpTo },
     step: () => at,
     back: () => go(-1),
+    /** Un enlace agrega un paso y también avisa con popstate. */
+    follow: () => {
+      entries.splice(++at, Infinity, { state: null });
+      for (const [type, run] of listeners) if (type === 'popstate') run({ state: null });
+    },
     lose: () => events.webglcontextlost({ preventDefault: () => undefined }),
   };
 }
@@ -54,14 +59,48 @@ describe('la visita con un celular', () => {
     const set = (value: boolean): void => { open = value; back(value); };
     set(true);
     set(true);
+    await vi.runAllTimersAsync();
     expect(page.step()).toBe(1);
     page.back();
     await vi.runAllTimersAsync();
     expect([open, page.step()]).toEqual([false, 0]);
     set(true);
+    await vi.runAllTimersAsync();
     set(false);
     await vi.runAllTimersAsync();
     expect(page.step()).toBe(0);
+  });
+
+  it('después de un enlace de la misma página, Atrás regresa de él y luego cierra', async () => {
+    const page = openPage();
+    const { closeWithBack } = await import('../src/visit');
+    let open = true;
+    const back = closeWithBack(() => { open = false; back(false); });
+    back(true);
+    await vi.runAllTimersAsync();
+    page.follow();
+    page.back();
+    await vi.runAllTimersAsync();
+    expect([open, page.step()]).toEqual([true, 1]);
+    page.back();
+    await vi.runAllTimersAsync();
+    expect([open, page.step()]).toEqual([false, 0]);
+  });
+
+  it('lo que se abre mientras se quita el paso de otra cosa se queda abierto', async () => {
+    const page = openPage();
+    const { closeWithBack } = await import('../src/visit');
+    let open = false;
+    const first = closeWithBack(() => undefined);
+    const second = closeWithBack(() => { open = false; second(false); });
+    first(true);
+    await vi.runAllTimersAsync();
+    first(false);
+    await Promise.resolve();
+    open = true;
+    second(true);
+    await vi.runAllTimersAsync();
+    expect([open, page.step()]).toEqual([true, 1]);
   });
 
   it('al perder los gráficos abre la ciudad en la misma vista, una sola vez', async () => {
