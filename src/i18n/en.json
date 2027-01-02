@@ -43,6 +43,8 @@
   "legend.countRoads": "Streets",
   "legend.countParks": "Parks",
   "banner.retry": "Retry",
+  "paused.text": "Your phone paused the city to free up memory.",
+  "paused.open": "Open again",
   "banner.tilesUnavailable": "Local vector tiles not available yet (data/city.pmtiles)",
   "banner.infoError": "info.json metadata unavailable or malformed",
   "banner.landmarksError": "landmarks/index.json place index unavailable",
