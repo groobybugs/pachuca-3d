@@ -43,6 +43,8 @@
   "legend.countRoads": "Calles uan avenidas",
   "legend.countParks": "Parques",
   "banner.retry": "Xijyejyeko sempa",
+  "paused.text": "El celular pausó la ciudad para liberar memoria.",
+  "paused.open": "Xijyejyeko sempa",
   "banner.tilesUnavailable": "Nopa vector tiles locales (data/city.pmtiles) ax onka ipan ni tonali.",
   "banner.infoError": "Metadatos info.json ax onka o ax kuali kichijchijtokej",
   "banner.landmarksError": "Nopa landmarks/index.json index ax onka.",

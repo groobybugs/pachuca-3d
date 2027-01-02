@@ -26,7 +26,8 @@ import {
 } from './style';
 import { setFarFacadesMode } from './farFacades';
 import { installGreen } from './green';
-import { cacheTerrainCoords, cacheTerrainZoom, keepLineWidthsInMeters, throttleIdle } from './mapUtils';
+import { closeWithBack, keepGraphics } from './visit';
+import { cacheTerrainCoords, cacheTerrainZoom, calmRepaints, keepLineWidthsInMeters, throttleIdle } from './mapUtils';
 import { Vegetation3DLayer } from './vegetation';
 import { buildDemSource, probeDem, registerAtlasProtocols } from './terrain';
 import type { AtlasStatus, CityInfo, HeightSource, Landmark } from './types';
@@ -202,6 +203,7 @@ export class AtlasController {
   private reliefEnabled = false;
   private demElevation = 0;
   private popup: maplibregl.Popup | null = null;
+  private popupBack = closeWithBack(() => void this.popup?.remove());
   private styleLoaded = false;
   private status: AtlasStatus;
 
@@ -279,6 +281,8 @@ export class AtlasController {
       this.districtLayer?.handleCameraChange();
     });
 
+    keepGraphics(this.map);
+    calmRepaints(this.map);
     throttleIdle(this.map);
     cacheTerrainZoom(this.map, (value) => maplibregl.LngLat.convert(value));
     cacheTerrainCoords(this.map);
@@ -797,6 +801,7 @@ export class AtlasController {
       .setDOMContent(el)
       .addTo(map);
     this.popup = popup;
+    this.popupBack(true);
     const placePopup = (): void => {
       const container = (popup as unknown as { _container?: HTMLElement })._container;
       if (!popup.isOpen() || !container) return;
@@ -821,6 +826,7 @@ export class AtlasController {
     map.on('terrain', placePopup);
     map.on('resize', placePopup);
     popup.on('close', () => {
+      this.popupBack(false);
       unsubscribeLocale();
       map.off('move', placePopup);
       map.off('terrain', placePopup);

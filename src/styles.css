@@ -663,6 +663,25 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   pointer-events: none;
 }
 
+/* El celular le quitó los gráficos a la página dos veces seguidas. */
+.paused {
+  position: fixed;
+  z-index: 40;
+  inset: auto 16px calc(max(16px, env(safe-area-inset-bottom)) + 8px);
+  margin: auto;
+  max-width: 340px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  border-radius: 8px;
+  background: rgba(44, 34, 25, 0.94);
+  color: #fbf6ec;
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.paused p { margin: 0; line-height: 1.4; }
+.paused .btn-primary { min-height: 44px; }
+
 /* Escritorio / tablet amplia */
 @media (min-width: 860px) {
   .brand-plate { top: 20px; left: 20px; padding: 14px 20px 13px 18px; }

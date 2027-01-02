@@ -33,6 +33,12 @@ export function placeLocalFrame(
 const ANIMATION_GAP_MS = 28;
 const pendingRepaint = new WeakMap<MaplibreMap, ReturnType<typeof setTimeout>>();
 
+/** Cuándo empezó este cuadro. Si se cuenta desde que termina de dibujarse, el siguiente pierde su turno en la pantalla. */
+function frameStart(): number {
+  const start = typeof document === 'undefined' ? null : document.timeline?.currentTime;
+  return typeof start === 'number' ? start : performance.now();
+}
+
 /** Pide el siguiente cuadro de animación. Varias capas comparten un solo temporizador por mapa. */
 export function requestAnimationRepaint(map: MaplibreMap): void {
   if (pendingRepaint.has(map)) return;
@@ -41,8 +47,31 @@ export function requestAnimationRepaint(map: MaplibreMap): void {
     setTimeout(() => {
       pendingRepaint.delete(map);
       map.triggerRepaint();
-    }, ANIMATION_GAP_MS),
+    }, frameStart() + ANIMATION_GAP_MS - performance.now()),
   );
+}
+
+/**
+ * Mientras MapLibre no vuelve a acomodar los letreros, pide otro cuadro después de cada uno. Con coches en la calle,
+ * los 30 cuadros por segundo de la animación se volvían casi 60. Con la vista quieta ese cuadro espera su turno, y
+ * mientras se mueve sale de inmediato.
+ */
+export function calmRepaints(map: MaplibreMap): void {
+  const repaint = map.triggerRepaint.bind(map);
+  let drawn = -Infinity;
+  let moved = -Infinity;
+  let waiting: ReturnType<typeof setTimeout> | null = null;
+  map.on('render', () => { drawn = frameStart(); });
+  map.on('move', () => { moved = performance.now(); });
+  map.triggerRepaint = () => {
+    const now = performance.now();
+    const wait = drawn + ANIMATION_GAP_MS - now;
+    if (wait <= 0 || map.isMoving() || now - moved < 200) return repaint();
+    waiting ??= setTimeout(() => {
+      waiting = null;
+      repaint();
+    }, wait);
+  };
 }
 
 /**

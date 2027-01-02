@@ -26,6 +26,7 @@ import {
   type Locale,
   type MessageKey,
 } from './i18n';
+import { closeWithBack } from './visit';
 import type { AtlasStatus, Landmark } from './types';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
@@ -152,7 +153,14 @@ function showToast(message: string): void {
   }, 3600);
 }
 
+const langBack = closeWithBack(() => setLangMenuOpen(false));
+const legendBack = closeWithBack(() => setLegendOpen(false));
+const placesBack = closeWithBack(() => setPlacesOpen(false));
+const sourcesBack = closeWithBack(() => setSourcesOpen(false));
+const detailBack = closeWithBack(() => void atlas?.selectLandmark(null, false));
+
 function setLangMenuOpen(open: boolean): void {
+  langBack(open);
   langToggle.setAttribute('aria-expanded', String(open));
   langMenu.hidden = !open;
 }
@@ -181,6 +189,7 @@ function syncLangSwitcher(locale: Locale): void {
 }
 
 function setLegendOpen(open: boolean): void {
+  legendBack(open);
   legendToggle.setAttribute('aria-expanded', String(open));
   legendBody.hidden = !open;
   legendCard.classList.toggle('is-collapsed', !open);
@@ -199,6 +208,7 @@ legendToggle.addEventListener('click', () => {
 });
 
 function setPlacesOpen(open: boolean): void {
+  placesBack(open);
   placesToggle.setAttribute('aria-expanded', String(open));
   placesBody.hidden = !open;
   if (!open) return;
@@ -253,10 +263,14 @@ placesToggle.addEventListener('click', () => {
 
 placeSearch.addEventListener('input', () => renderPlaceList());
 
-sourcesToggle.addEventListener('click', () => {
-  const open = sourcesToggle.getAttribute('aria-expanded') !== 'true';
+function setSourcesOpen(open: boolean): void {
+  sourcesBack(open);
   sourcesToggle.setAttribute('aria-expanded', String(open));
   sourcesPop.hidden = !open;
+}
+
+sourcesToggle.addEventListener('click', () => {
+  setSourcesOpen(sourcesToggle.getAttribute('aria-expanded') !== 'true');
 });
 
 function fold(s: string): string {
@@ -369,6 +383,7 @@ function renderPlaceList(): void {
 }
 
 function renderDetail(landmark: Landmark | null): void {
+  detailBack(landmark !== null);
   if (!landmark) {
     detailCard.hidden = true;
     bottomDock.classList.remove('is-detail');
@@ -582,8 +597,7 @@ document.addEventListener('keydown', (e) => {
       return;
     }
     if (!sourcesPop.hidden) {
-      sourcesPop.hidden = true;
-      sourcesToggle.setAttribute('aria-expanded', 'false');
+      setSourcesOpen(false);
       return;
     }
     if (!detailCard.hidden) {
@@ -599,10 +613,7 @@ document.addEventListener('click', (e) => {
   if (!langMenu.hidden && !langSwitcher.contains(target)) {
     setLangMenuOpen(false);
   }
-  if (!sourcesPop.hidden && !sourcesPop.contains(target) && !sourcesToggle.contains(target)) {
-    sourcesPop.hidden = true;
-    sourcesToggle.setAttribute('aria-expanded', 'false');
-  }
+  if (!sourcesPop.hidden && !sourcesPop.contains(target) && !sourcesToggle.contains(target)) setSourcesOpen(false);
 });
 
 // Conmutador Fachadas / Alturas (por defecto Fachadas de día).

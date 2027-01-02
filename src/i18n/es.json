@@ -43,6 +43,8 @@
   "legend.countRoads": "Calles",
   "legend.countParks": "Parques",
   "banner.retry": "Reintentar",
+  "paused.text": "El celular pausó la ciudad para liberar memoria.",
+  "paused.open": "Abrir de nuevo",
   "banner.tilesUnavailable": "Teselas vectoriales locales aún no disponibles (data/city.pmtiles)",
   "banner.infoError": "Metadatos info.json no disponibles o mal formados",
   "banner.landmarksError": "Índice de lugares landmarks/index.json no disponible",
